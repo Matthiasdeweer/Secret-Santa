@@ -196,6 +196,7 @@ private fun SecretSantaRoot(vm: MainViewModel = viewModel()) {
                         0 -> GroupsScreen(
                             strings = strings,
                             groups = state.groups,
+                            errorMessage = state.errorMessage,
                             onCreateGroup = vm::createGroup,
                             onJoinGroup = vm::joinGroup,
                             onSelectGroup = { group ->

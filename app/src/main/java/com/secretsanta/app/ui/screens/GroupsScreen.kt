@@ -74,6 +74,7 @@ import com.secretsanta.app.ui.theme.TextSecondary
 fun GroupsScreen(
     strings: AppStrings,
     groups: List<SantaGroup>,
+    errorMessage: String? = null,
     onCreateGroup: (name: String, budget: String, date: String) -> Unit,
     onJoinGroup: (code: String) -> Unit,
     onSelectGroup: (SantaGroup) -> Unit
@@ -112,6 +113,14 @@ fun GroupsScreen(
                 Spacer(Modifier.width(6.dp))
                 Text(strings.joinCodeBtn, color = SantaRed)
             }
+        }
+
+        if (!errorMessage.isNullOrBlank()) {
+            Text(
+                text = errorMessage,
+                color = SantaRedDark,
+                style = MaterialTheme.typography.bodyMedium
+            )
         }
 
         if (groups.isEmpty()) {

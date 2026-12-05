@@ -257,23 +257,26 @@ class MainViewModel(
 
     fun createGroup(name: String, budget: String, date: String) {
         viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             runCatching {
                 val created = repo.createGroup(name, budget, date)
                 val groups = repo.getMyGroups()
                 _uiState.update {
                     it.copy(
+                        isLoading = false,
                         groups = groups,
                         activeChatChannel = if (it.activeChatChannel is ChatChannel.None) ChatChannel.Group(created) else it.activeChatChannel
                     )
                 }
             }.onFailure { e ->
-                _uiState.update { it.copy(errorMessage = friendlyError(e)) }
+                _uiState.update { it.copy(isLoading = false, errorMessage = friendlyError(e)) }
             }
         }
     }
 
     fun joinGroup(code: String) {
         viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             runCatching {
                 repo.joinGroupByCode(code)
                 val groups = repo.getMyGroups()
@@ -284,18 +287,30 @@ class MainViewModel(
                     _uiState.value.activeChatChannel
                 }
                 _uiState.update {
-                    it.copy(groups = groups, profilesById = allProfiles, activeChatChannel = ch)
+                    it.copy(
+                        isLoading = false,
+                        groups = groups,
+                        profilesById = allProfiles,
+                        activeChatChannel = ch
+                    )
                 }
                 if (ch !is ChatChannel.None) loadMessages(ch)
             }.onFailure { e ->
-                _uiState.update { it.copy(errorMessage = friendlyError(e)) }
+                _uiState.update { it.copy(isLoading = false, errorMessage = friendlyError(e)) }
             }
         }
     }
 
     fun openGroupDetail(group: SantaGroup) {
         viewModelScope.launch {
-            _uiState.update { it.copy(errorMessage = null) }
+            _uiState.update {
+                it.copy(
+                    errorMessage = null,
+                    selectedGroup = group,
+                    groupMembers = emptyList(),
+                    groupExclusions = emptyList()
+                )
+            }
             runCatching {
                 val members = repo.getGroupMembers(group.id)
                 val exclusions = repo.getExclusions(group.id)
@@ -308,17 +323,27 @@ class MainViewModel(
                         currentAssignment = assignment
                     )
                 }
+            }.onFailure { e ->
+                _uiState.update { it.copy(errorMessage = friendlyError(e)) }
             }
         }
     }
 
     fun addExclusion(userA: String, userB: String) {
-        val groupId = _uiState.value.selectedGroup?.id ?: return
+        val st = _uiState.value
+        val groupId = st.selectedGroup?.id ?: return
+        if (userA == userB) return
+        val alreadyExists = st.groupExclusions.any {
+            (it.userA == userA && it.userB == userB) || (it.userA == userB && it.userB == userA)
+        }
+        if (alreadyExists) return
         viewModelScope.launch {
             runCatching {
                 repo.addExclusion(groupId, userA, userB)
                 val exclusions = repo.getExclusions(groupId)
                 _uiState.update { it.copy(groupExclusions = exclusions) }
+            }.onFailure { e ->
+                _uiState.update { it.copy(errorMessage = friendlyError(e)) }
             }
         }
     }
@@ -377,12 +402,14 @@ class MainViewModel(
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             runCatching {
                 repo.performDraw(groupId)
+                val allProfiles = repo.getAllProfiles().associateBy { it.id }
                 val groups = repo.getMyGroups()
                 val updatedGroup = groups.find { it.id == groupId }
                 val assignment = repo.getMyAssignment(groupId)
                 _uiState.update {
                     it.copy(
                         isLoading = false,
+                        profilesById = allProfiles,
                         groups = groups,
                         selectedGroup = updatedGroup,
                         currentAssignment = assignment

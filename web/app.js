@@ -15,10 +15,11 @@ const LANGS = {
 const STICKERS = ['🎅', '🎄', '🎁', '⛄', '🦌', '❄️', '🔔', '🧦', '🍪', '✨', '🎉', '❤️', '😂', '🤔', '👍', '🤫'];
 
 const CATEGORIES = [
-  { title: 'Drinks & Snacks', options: ['Coffee', 'Tea / Matcha', 'Chocolate & Sweets', 'Savory Snacks', 'Craft Soda / Juice'] },
-  { title: 'Hobbies & Free Time', options: ['Video Games', 'Books & Manga', 'Music & Vinyl', 'Cooking & Baking', 'Fitness & Sport', 'Art & DIY'] },
-  { title: 'Style & Cozy', options: ['Warm Socks / Hoodies', 'Candles & Room Decor', 'Tech & Gadgets', 'Board Games', 'Stationery & Notebooks'] },
-  { title: 'Gift Vibe', options: ['Practical & Useful', 'Funny / Meme', 'Cozy & Relaxing', 'Handmade', 'Experience / Ticket'] }
+  { title: 'Drinks & Snacks', options: ['Coffee', 'Tea / Matcha', 'Dark Chocolate', 'Milk Chocolate', 'Sweets & Candy', 'Savory Snacks', 'Craft Soda / Juice'] },
+  { title: 'Hobbies & Free Time', options: ['Video Games', 'Books & Manga', 'Anime', 'Movies & Series', 'Music & Vinyl', 'Photography', 'Cooking & Baking', 'Gym / Running', 'Art & DIY', 'Travel', 'Pets & Animals'] },
+  { title: 'Style & Cozy', options: ['Warm Socks / Hoodies', 'Jewelry / Accessories', 'Perfume / Skincare', 'Candles & Room Decor', 'Plants', 'Tech & Gadgets', 'Desk Setup', 'Board Games', 'Stationery & Notebooks'] },
+  { title: 'Favorite Colors', options: ['Black / Neutral', 'Warm / Earthy', 'Pastel', 'Bright / Colorful', 'Red / Burgundy'] },
+  { title: 'Gift Vibe', options: ['Practical & Useful', 'Funny / Meme', 'Cozy & Relaxing', 'Handmade', 'Experience / Ticket', 'Surprise Me!'] }
 ];
 
 const DISLIKES = ['Nuts', 'Dairy / Lactose', 'Alcohol', 'Strong Perfume', 'Spicy Food', 'Clothes (sizing)', 'Clutter / Knick-knacks'];
