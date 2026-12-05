@@ -135,6 +135,10 @@ private fun SecretSantaRoot(vm: MainViewModel = viewModel()) {
                 onAddExclusion = vm::addExclusion,
                 onRemoveExclusion = vm::removeExclusion,
                 onRemoveMember = { userId -> vm.removeMemberFromGroup(grp.id, userId) },
+                onDeleteGroup = {
+                    viewingGroupDetail = false
+                    vm.deleteGroup(grp.id)
+                },
                 onPerformDraw = { vm.performDraw(grp.id) }
             )
         }
@@ -247,7 +251,10 @@ private fun SecretSantaRoot(vm: MainViewModel = viewModel()) {
                             strings = strings,
                             isLoading = state.isLoading,
                             isOnboarding = false,
+                            errorMessage = state.errorMessage,
+                            statusMessage = state.statusMessage,
                             onSelectLanguage = { vm.setLanguage(context, it) },
+                            onChangePassword = vm::changePassword,
                             onSaveProfile = vm::saveProfile,
                             onSignOut = vm::signOut
                         )

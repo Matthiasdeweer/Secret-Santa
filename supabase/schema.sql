@@ -80,6 +80,11 @@ create policy "Authenticated users can create groups"
     to authenticated
     with check (created_by = auth.uid());
 
+create policy "Group creator can delete group"
+    on public.groups for delete
+    to authenticated
+    using (created_by = auth.uid());
+
 create policy "Members can view group memberships"
     on public.group_members for select
     to authenticated

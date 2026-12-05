@@ -73,6 +73,12 @@ class SecretSantaRepository {
         }
     }
 
+    suspend fun updatePassword(newPassword: String) {
+        client.auth.updateUser {
+            password = newPassword
+        }
+    }
+
     suspend fun signOut() {
         closeRealtime()
         client.auth.signOut()
@@ -189,6 +195,12 @@ class SecretSantaRepository {
                 put("p_user_id", userId)
             }
         )
+    }
+
+    suspend fun deleteGroup(groupId: String) {
+        client.from("groups").delete {
+            filter { eq("id", groupId) }
+        }
     }
 
     suspend fun getMyAssignment(groupId: String): Assignment? {

@@ -280,11 +280,13 @@ fun GroupDetailScreen(
     onAddExclusion: (userA: String, userB: String) -> Unit,
     onRemoveExclusion: (exclusionId: String) -> Unit,
     onRemoveMember: (userId: String) -> Unit,
+    onDeleteGroup: () -> Unit = {},
     onPerformDraw: () -> Unit
 ) {
     val clipboard = LocalClipboardManager.current
     val isCreator = group.createdBy == currentUserId
     var showExclusionDialog by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
     var viewingMember by remember { mutableStateOf<UserProfile?>(null) }
 
     Scaffold(
@@ -300,6 +302,11 @@ fun GroupDetailScreen(
                 actions = {
                     IconButton(onClick = onOpenGroupChat) {
                         Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = "Group Chat")
+                    }
+                    if (isCreator) {
+                        IconButton(onClick = { showDeleteConfirm = true }) {
+                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete Group", tint = SantaRed)
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = SurfaceWhite)
@@ -486,6 +493,28 @@ fun GroupDetailScreen(
             },
             confirmButton = {
                 TextButton(onClick = { viewingMember = null }) { Text("Close") }
+            }
+        )
+    }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text("Delete Group?") },
+            text = { Text("This permanently deletes \"${group.name}\" and its chat/matches for everyone.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteConfirm = false
+                        onDeleteGroup()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = SantaRed)
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancel") }
             }
         )
     }

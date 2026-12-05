@@ -31,6 +31,7 @@ data class AppUiState(
     val isOnboarding: Boolean = false,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
+    val statusMessage: String? = null,
     val currentUserId: String = "",
     val currentProfile: UserProfile = UserProfile(),
     val profilesById: Map<String, UserProfile> = emptyMap(),
@@ -97,7 +98,19 @@ class MainViewModel(
     }
 
     fun clearError() {
-        _uiState.update { it.copy(errorMessage = null) }
+        _uiState.update { it.copy(errorMessage = null, statusMessage = null) }
+    }
+
+    fun changePassword(newPassword: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null, statusMessage = null) }
+            runCatching {
+                repo.updatePassword(newPassword)
+                _uiState.update { it.copy(isLoading = false, statusMessage = "Password updated") }
+            }.onFailure { e ->
+                _uiState.update { it.copy(isLoading = false, errorMessage = friendlyError(e)) }
+            }
+        }
     }
 
     private fun friendlyError(e: Throwable): String {
@@ -332,6 +345,29 @@ class MainViewModel(
                 }
             }.onFailure { e ->
                 _uiState.update { it.copy(errorMessage = friendlyError(e)) }
+            }
+        }
+    }
+
+    fun deleteGroup(groupId: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            runCatching {
+                repo.deleteGroup(groupId)
+                val groups = repo.getMyGroups()
+                val nextChat = groups.firstOrNull()?.let { ChatChannel.Group(it) } ?: ChatChannel.None
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        groups = groups,
+                        selectedGroup = null,
+                        currentAssignment = null,
+                        activeChatChannel = nextChat
+                    )
+                }
+                loadMessages(nextChat)
+            }.onFailure { e ->
+                _uiState.update { it.copy(isLoading = false, errorMessage = friendlyError(e)) }
             }
         }
     }

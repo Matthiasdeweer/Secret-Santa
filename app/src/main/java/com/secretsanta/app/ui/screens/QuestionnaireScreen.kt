@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -29,6 +30,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.secretsanta.app.data.model.QuestionnaireCatalog
 import com.secretsanta.app.data.model.UserProfile
@@ -61,7 +64,10 @@ fun ProfileQuestionnaireScreen(
     strings: AppStrings,
     isLoading: Boolean,
     isOnboarding: Boolean,
+    errorMessage: String? = null,
+    statusMessage: String? = null,
     onSelectLanguage: (AppLanguage) -> Unit,
+    onChangePassword: (String) -> Unit = {},
     onSaveProfile: (
         firstName: String,
         lastName: String,
@@ -82,6 +88,7 @@ fun ProfileQuestionnaireScreen(
     var wishlist by remember(profile.id) { mutableStateOf(profile.wishlist) }
     var pickedAvatarUri by remember { mutableStateOf<Uri?>(null) }
     var compressedAvatarBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var showPasswordDialog by remember { mutableStateOf(false) }
 
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -137,12 +144,25 @@ fun ProfileQuestionnaireScreen(
                         }
                         if (onSignOut != null) {
                             OutlinedButton(
+                                onClick = { showPasswordDialog = true },
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Change Password", color = SantaRed)
+                            }
+                            OutlinedButton(
                                 onClick = onSignOut,
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(strings.signOutBtn, color = SantaRed)
                             }
+                        }
+                        if (!statusMessage.isNullOrBlank()) {
+                            Text(statusMessage, color = Color(0xFF15803D), style = MaterialTheme.typography.bodyMedium)
+                        }
+                        if (!errorMessage.isNullOrBlank()) {
+                            Text(errorMessage, color = SantaRed, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
@@ -363,5 +383,47 @@ fun ProfileQuestionnaireScreen(
 
             Spacer(Modifier.height(16.dp))
         }
+    }
+
+    if (showPasswordDialog) {
+        var newPass by remember { mutableStateOf("") }
+        var confirmPass by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showPasswordDialog = false },
+            title = { Text("Change Password") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = newPass,
+                        onValueChange = { newPass = it },
+                        label = { Text("New Password (min 6 chars)") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation()
+                    )
+                    OutlinedTextField(
+                        value = confirmPass,
+                        onValueChange = { confirmPass = it },
+                        label = { Text("Confirm Password") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onChangePassword(newPass)
+                        showPasswordDialog = false
+                    },
+                    enabled = newPass.length >= 6 && newPass == confirmPass,
+                    colors = ButtonDefaults.buttonColors(containerColor = SantaRed)
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPasswordDialog = false }) { Text("Cancel") }
+            }
+        )
     }
 }
