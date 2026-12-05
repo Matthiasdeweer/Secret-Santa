@@ -43,9 +43,14 @@ class MainViewModel(
     private var chatJob: Job? = null
 
     init {
-        val uid = repo.currentUserId()
-        if (uid != null) {
-            loadInitialData(uid)
+        runCatching {
+            repo.currentUserId()
+        }.onSuccess { uid ->
+            if (uid != null) {
+                loadInitialData(uid)
+            }
+        }.onFailure { e ->
+            _uiState.update { it.copy(errorMessage = e.localizedMessage) }
         }
     }
 

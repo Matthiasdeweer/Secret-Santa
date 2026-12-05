@@ -27,3 +27,11 @@ A clean, **\$0-cost** Secret Santa app for friends with:
    ```
 3. Open the folder in **Android Studio** and let **Gradle Sync** finish.
 4. Run on an Emulator or Android phone, or go to **Build → Generate Signed Bundle / APK → APK** to export a `.apk` file you can send directly to your friends (no \$25 Google Play fee needed).
+
+---
+
+## 3. iPhone / Apple Friends (Free PWA via GitHub Pages)
+The `web/` folder contains a mobile-first **PWA** connected to the same Supabase database and Realtime chat:
+1. Push this repository to GitHub.
+2. In your GitHub repo, go to **Settings → Pages → Source** and select **GitHub Actions**.
+3. Share the published `https://YOUR_USERNAME.github.io/YOUR_REPO/` link with iPhone friends — in Safari they tap **Share → Add to Home Screen** to install it like a native app at \$0 cost.
