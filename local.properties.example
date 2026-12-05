@@ -1,0 +1,6 @@
+# Copy this file to local.properties and fill in your Android SDK path and Supabase credentials.
+# On Windows, escape backslashes in sdk.dir, e.g.:
+# sdk.dir=C\:\\Users\\YOUR_USER\\AppData\\Local\\Android\\Sdk
+
+SUPABASE_URL=https://YOUR_PROJECT_ID.supabase.co
+SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY

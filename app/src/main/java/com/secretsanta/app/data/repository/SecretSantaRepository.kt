@@ -1,0 +1,217 @@
+package com.secretsanta.app.data.repository
+
+import com.secretsanta.app.data.model.Assignment
+import com.secretsanta.app.data.model.ChatMessage
+import com.secretsanta.app.data.model.Exclusion
+import com.secretsanta.app.data.model.GroupMember
+import com.secretsanta.app.data.model.SantaGroup
+import com.secretsanta.app.data.model.UserProfile
+import com.secretsanta.app.data.remote.SupabaseClientProvider
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.realtime.PostgresAction
+import io.github.jan.supabase.realtime.channel
+import io.github.jan.supabase.realtime.postgresChangeFlow
+import io.github.jan.supabase.storage.storage
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.util.UUID
+
+class SecretSantaRepository {
+    private val client = SupabaseClientProvider.client
+
+    fun currentUserId(): String? = client.auth.currentUserOrNull()?.id
+
+    suspend fun signUp(email: String, password: String): String {
+        client.auth.signUpWith(Email) {
+            this.email = email.trim()
+            this.password = password
+        }
+        return currentUserId() ?: throw IllegalStateException("Check your email to confirm sign up, or disable email confirmation in Supabase Auth settings.")
+    }
+
+    suspend fun signIn(email: String, password: String) {
+        client.auth.signInWith(Email) {
+            this.email = email.trim()
+            this.password = password
+        }
+    }
+
+    suspend fun signOut() {
+        client.auth.signOut()
+    }
+
+    suspend fun getProfile(userId: String): UserProfile? {
+        return client.from("profiles")
+            .select {
+                filter { eq("id", userId) }
+            }
+            .decodeSingleOrNull<UserProfile>()
+    }
+
+    suspend fun getAllProfiles(): List<UserProfile> {
+        return client.from("profiles")
+            .select()
+            .decodeList<UserProfile>()
+    }
+
+    suspend fun upsertProfile(profile: UserProfile) {
+        client.from("profiles").upsert(profile)
+    }
+
+    suspend fun uploadAvatar(userId: String, imageBytes: ByteArray): String {
+        val path = "$userId/avatar_${System.currentTimeMillis()}.jpg"
+        val bucket = client.storage.from("avatars")
+        bucket.upload(path, imageBytes) {
+            upsert = true
+        }
+        return bucket.publicUrl(path)
+    }
+
+    suspend fun getMyGroups(): List<SantaGroup> {
+        return client.from("groups")
+            .select {
+                order("created_at", Order.DESCENDING)
+            }
+            .decodeList<SantaGroup>()
+    }
+
+    suspend fun createGroup(name: String, budget: String, exchangeDate: String): SantaGroup {
+        val uid = currentUserId() ?: error("Not signed in")
+        val code = UUID.randomUUID().toString().replace("-", "").take(6).uppercase()
+        val group = SantaGroup(
+            name = name.trim(),
+            inviteCode = code,
+            budget = budget.trim(),
+            exchangeDate = exchangeDate.trim(),
+            createdBy = uid
+        )
+        val created = client.from("groups")
+            .insert(group) { select() }
+            .decodeSingle<SantaGroup>()
+
+        client.from("group_members").insert(
+            GroupMember(groupId = created.id, userId = uid)
+        )
+        return created
+    }
+
+    suspend fun joinGroupByCode(code: String) {
+        client.postgrest.rpc(
+            function = "join_group_by_code",
+            parameters = buildJsonObject { put("p_code", code.trim()) }
+        )
+    }
+
+    suspend fun getGroupMembers(groupId: String): List<UserProfile> {
+        val memberRows = client.from("group_members")
+            .select { filter { eq("group_id", groupId) } }
+            .decodeList<GroupMember>()
+        val ids = memberRows.map { it.userId }.toSet()
+        if (ids.isEmpty()) return emptyList()
+        return getAllProfiles().filter { it.id in ids }
+    }
+
+    suspend fun getExclusions(groupId: String): List<Exclusion> {
+        return client.from("exclusions")
+            .select { filter { eq("group_id", groupId) } }
+            .decodeList<Exclusion>()
+    }
+
+    suspend fun addExclusion(groupId: String, userA: String, userB: String) {
+        client.from("exclusions").insert(
+            Exclusion(groupId = groupId, userA = userA, userB = userB)
+        )
+    }
+
+    suspend fun removeExclusion(exclusionId: String) {
+        client.from("exclusions").delete {
+            filter { eq("id", exclusionId) }
+        }
+    }
+
+    suspend fun performDraw(groupId: String) {
+        client.postgrest.rpc(
+            function = "perform_secret_santa_draw",
+            parameters = buildJsonObject { put("p_group_id", groupId) }
+        )
+    }
+
+    suspend fun getMyAssignment(groupId: String): Assignment? {
+        val uid = currentUserId() ?: return null
+        return client.from("assignments")
+            .select {
+                filter {
+                    eq("group_id", groupId)
+                    eq("giver_id", uid)
+                }
+            }
+            .decodeSingleOrNull<Assignment>()
+    }
+
+    suspend fun updateGiftStatus(groupId: String, status: String) {
+        val uid = currentUserId() ?: return
+        client.from("assignments").update(
+            { set("gift_status", status) }
+        ) {
+            filter {
+                eq("group_id", groupId)
+                eq("giver_id", uid)
+            }
+        }
+    }
+
+    suspend fun getMessages(channelType: String, groupId: String? = null): List<ChatMessage> {
+        return client.from("messages")
+            .select {
+                filter {
+                    eq("channel_type", channelType)
+                    if (groupId != null) {
+                        eq("group_id", groupId)
+                    }
+                }
+                order("created_at", Order.ASCENDING)
+            }
+            .decodeList<ChatMessage>()
+    }
+
+    suspend fun sendMessage(
+        channelType: String,
+        body: String,
+        groupId: String? = null,
+        recipientId: String? = null,
+        isFromSanta: Boolean = false
+    ) {
+        val uid = currentUserId() ?: error("Not signed in")
+        val trimmed = body.trim()
+        if (trimmed.isEmpty()) return
+        client.from("messages").insert(
+            ChatMessage(
+                channelType = channelType,
+                groupId = groupId,
+                senderId = uid,
+                recipientId = recipientId,
+                isFromSanta = isFromSanta,
+                body = trimmed
+            )
+        )
+    }
+
+    suspend fun observeNewMessages(channelName: String): Flow<ChatMessage> {
+        val channel = client.channel(channelName)
+        val flow = channel.postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
+            table = "messages"
+        }.map { action ->
+            kotlinx.serialization.json.Json {
+                ignoreUnknownKeys = true
+            }.decodeFromString(ChatMessage.serializer(), action.record.toString())
+        }
+        channel.subscribe()
+        return flow
+    }
+}
