@@ -55,15 +55,24 @@ create table if not exists public.group_members (
 alter table public.groups enable row level security;
 alter table public.group_members enable row level security;
 
+create or replace function public.is_group_member(p_group_id uuid)
+returns boolean
+language sql
+security definer
+stable
+as $$
+    select exists (
+        select 1 from public.group_members
+        where group_id = p_group_id and user_id = auth.uid()
+    );
+$$;
+
 create policy "Users can view groups they belong to"
     on public.groups for select
     to authenticated
     using (
         created_by = auth.uid()
-        or exists (
-            select 1 from public.group_members gm
-            where gm.group_id = id and gm.user_id = auth.uid()
-        )
+        or public.is_group_member(id)
     );
 
 create policy "Authenticated users can create groups"
@@ -74,12 +83,7 @@ create policy "Authenticated users can create groups"
 create policy "Members can view group memberships"
     on public.group_members for select
     to authenticated
-    using (
-        exists (
-            select 1 from public.group_members gm
-            where gm.group_id = group_members.group_id and gm.user_id = auth.uid()
-        )
-    );
+    using (public.is_group_member(group_id));
 
 create policy "Users can join groups"
     on public.group_members for insert
