@@ -36,6 +36,7 @@ import com.secretsanta.app.data.model.UserProfile
 import com.secretsanta.app.ui.components.ReadOnlyTagChip
 import com.secretsanta.app.ui.components.SelectablePillChip
 import com.secretsanta.app.ui.components.UserAvatar
+import com.secretsanta.app.ui.i18n.AppStrings
 import com.secretsanta.app.ui.theme.BorderLight
 import com.secretsanta.app.ui.theme.SantaRed
 import com.secretsanta.app.ui.theme.SurfaceWhite
@@ -44,6 +45,7 @@ import com.secretsanta.app.ui.theme.TextSecondary
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MatchScreen(
+    strings: AppStrings,
     drawnGroups: List<SantaGroup>,
     selectedGroup: SantaGroup?,
     assignment: Assignment?,
@@ -59,7 +61,7 @@ fun MatchScreen(
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("My Match", style = MaterialTheme.typography.headlineMedium)
+        Text(strings.matchTitle, style = MaterialTheme.typography.headlineMedium)
 
         if (drawnGroups.isEmpty()) {
             Surface(
@@ -72,9 +74,9 @@ fun MatchScreen(
                     modifier = Modifier.padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text("No draw yet", style = MaterialTheme.typography.titleMedium)
+                    Text(strings.noDrawTitle, style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Once a group creator taps \"Draw Names\", your Secret Santa match will appear here.",
+                        strings.noDrawBody,
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary
                     )
@@ -111,7 +113,7 @@ fun MatchScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "You are Secret Santa for",
+                        text = strings.youAreSantaFor,
                         color = Color.White.copy(alpha = 0.85f),
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -147,7 +149,7 @@ fun MatchScreen(
             ) {
                 Icon(Icons.Outlined.QuestionAnswer, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Ask ${receiverProfile.firstName} Anonymously", fontWeight = FontWeight.SemiBold)
+                Text("${strings.askAnonBtn} (${receiverProfile.firstName})", fontWeight = FontWeight.SemiBold)
             }
 
             // Giftee Questionnaire Answers
@@ -161,9 +163,9 @@ fun MatchScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("What They Like", style = MaterialTheme.typography.titleMedium)
+                    Text(strings.whatTheyLike, style = MaterialTheme.typography.titleMedium)
                     if (receiverProfile.interests.isEmpty()) {
-                        Text("No preferences selected yet.", style = MaterialTheme.typography.bodyMedium)
+                        Text(strings.noPrefsYet, style = MaterialTheme.typography.bodyMedium)
                     } else {
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -174,7 +176,7 @@ fun MatchScreen(
                     }
 
                     if (receiverProfile.dislikes.isNotEmpty()) {
-                        Text("Allergies / Avoid", style = MaterialTheme.typography.titleMedium)
+                        Text(strings.avoidTitle, style = MaterialTheme.typography.titleMedium)
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -208,7 +210,7 @@ fun MatchScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Gift Ideas Based on Their Picks", style = MaterialTheme.typography.titleMedium)
+                    Text(strings.giftIdeasTitle, style = MaterialTheme.typography.titleMedium)
                     QuestionnaireCatalog.suggestGiftIdeas(receiverProfile.interests).forEach { idea ->
                         Text("• $idea", style = MaterialTheme.typography.bodyLarge)
                     }
@@ -226,7 +228,7 @@ fun MatchScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("Your Gift Progress (Private)", style = MaterialTheme.typography.titleMedium)
+                    Text(strings.giftProgressTitle, style = MaterialTheme.typography.titleMedium)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)

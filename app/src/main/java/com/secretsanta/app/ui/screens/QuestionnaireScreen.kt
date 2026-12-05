@@ -45,6 +45,8 @@ import com.secretsanta.app.data.model.QuestionnaireCatalog
 import com.secretsanta.app.data.model.UserProfile
 import com.secretsanta.app.ui.components.SelectablePillChip
 import com.secretsanta.app.ui.components.UserAvatar
+import com.secretsanta.app.ui.i18n.AppLanguage
+import com.secretsanta.app.ui.i18n.AppStrings
 import com.secretsanta.app.ui.theme.BackgroundOffWhite
 import com.secretsanta.app.ui.theme.SantaRed
 import com.secretsanta.app.ui.theme.SurfaceWhite
@@ -55,8 +57,11 @@ import com.secretsanta.app.util.ImageUtils
 @Composable
 fun ProfileQuestionnaireScreen(
     profile: UserProfile,
+    language: AppLanguage,
+    strings: AppStrings,
     isLoading: Boolean,
     isOnboarding: Boolean,
+    onSelectLanguage: (AppLanguage) -> Unit,
     onSaveProfile: (
         firstName: String,
         lastName: String,
@@ -97,14 +102,42 @@ fun ProfileQuestionnaireScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
-                text = if (isOnboarding) "Quick Gift Questionnaire" else "Your Profile",
+                text = if (isOnboarding) strings.questionnaireTitle else strings.profileTitle,
                 style = MaterialTheme.typography.headlineMedium
             )
             Text(
-                text = "Tap what you like so your Secret Santa knows what to get without you having to explain.",
+                text = strings.questionnaireSubtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextSecondary
             )
+
+            if (!isOnboarding) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = SurfaceWhite,
+                    shadowElevation = 1.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(strings.settingsTitle, style = MaterialTheme.typography.titleMedium)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            AppLanguage.entries.forEach { lang ->
+                                SelectablePillChip(
+                                    label = lang.nativeLabel,
+                                    selected = language == lang,
+                                    onClick = { onSelectLanguage(lang) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
 
             // PFP + Name card
             Surface(
@@ -132,14 +165,15 @@ fun ProfileQuestionnaireScreen(
                             },
                             shape = RoundedCornerShape(10.dp)
                         ) {
-                            Text("Choose Photo")
+                            Text(strings.choosePhoto)
                         }
                     }
 
                     OutlinedTextField(
                         value = firstName,
                         onValueChange = { firstName = it },
-                        label = { Text("Name (Имя)") },
+                        label = { Text(strings.firstNameLabel) },
+                        placeholder = { Text(strings.firstNameHint) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                         modifier = Modifier.fillMaxWidth()
@@ -147,7 +181,8 @@ fun ProfileQuestionnaireScreen(
                     OutlinedTextField(
                         value = lastName,
                         onValueChange = { lastName = it },
-                        label = { Text("Surname (Фамилия)") },
+                        label = { Text(strings.lastNameLabel) },
+                        placeholder = { Text(strings.lastNameHint) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                         modifier = Modifier.fillMaxWidth()
@@ -206,7 +241,7 @@ fun ProfileQuestionnaireScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "Allergies / Please Don't Gift",
+                        text = strings.dislikesTitle,
                         style = MaterialTheme.typography.titleMedium
                     )
                     FlowRow(
@@ -243,7 +278,7 @@ fun ProfileQuestionnaireScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "T-Shirt / Hoodie Size (Optional)",
+                        text = strings.shirtSizeTitle,
                         style = MaterialTheme.typography.titleMedium
                     )
                     FlowRow(
@@ -263,8 +298,8 @@ fun ProfileQuestionnaireScreen(
                     OutlinedTextField(
                         value = wishlist,
                         onValueChange = { wishlist = it },
-                        label = { Text("Wishlist / Specific Notes (Optional)") },
-                        placeholder = { Text("e.g. Specific book title, color preference...") },
+                        label = { Text(strings.wishlistLabel) },
+                        placeholder = { Text(strings.wishlistHint) },
                         maxLines = 3,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -301,7 +336,7 @@ fun ProfileQuestionnaireScreen(
                     )
                 } else {
                     Text(
-                        text = if (isOnboarding) "Save & Enter App" else "Save Changes",
+                        text = if (isOnboarding) strings.saveEnterBtn else strings.saveChangesBtn,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -313,7 +348,7 @@ fun ProfileQuestionnaireScreen(
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Sign Out", color = SantaRed)
+                    Text(strings.signOutBtn, color = SantaRed)
                 }
             }
 

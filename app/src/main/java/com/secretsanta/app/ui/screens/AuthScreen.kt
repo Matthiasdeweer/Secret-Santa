@@ -2,6 +2,8 @@ package com.secretsanta.app.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,23 +39,29 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.secretsanta.app.ui.components.SelectablePillChip
+import com.secretsanta.app.ui.i18n.AppLanguage
+import com.secretsanta.app.ui.i18n.AppStrings
 import com.secretsanta.app.ui.theme.BackgroundOffWhite
-import com.secretsanta.app.ui.theme.BorderLight
 import com.secretsanta.app.ui.theme.SantaBlush
 import com.secretsanta.app.ui.theme.SantaRed
 import com.secretsanta.app.ui.theme.SantaRedDark
 import com.secretsanta.app.ui.theme.SurfaceWhite
 import com.secretsanta.app.ui.theme.TextSecondary
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AuthScreen(
+    language: AppLanguage,
+    strings: AppStrings,
     isLoading: Boolean,
     errorMessage: String?,
-    onSignIn: (email: String, password: String) -> Unit,
-    onSignUp: (email: String, password: String, firstName: String, lastName: String) -> Unit
+    onSelectLanguage: (AppLanguage) -> Unit,
+    onSignIn: (username: String, password: String) -> Unit,
+    onSignUp: (username: String, password: String, firstName: String, lastName: String) -> Unit
 ) {
     var isSignUpMode by remember { mutableStateOf(false) }
-    var email by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var firstName by remember { mutableStateOf("") }
     var lastName by remember { mutableStateOf("") }
@@ -63,11 +71,27 @@ fun AuthScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 24.dp)
+                .padding(horizontal = 24.dp, vertical = 16.dp)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // Language selector right at the beginning
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                AppLanguage.entries.forEach { lang ->
+                    SelectablePillChip(
+                        label = lang.nativeLabel,
+                        selected = language == lang,
+                        onClick = { onSelectLanguage(lang) }
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
+
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = SantaBlush,
@@ -81,25 +105,23 @@ fun AuthScreen(
                 )
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
             Text(
-                text = if (isSignUpMode) "Create Account" else "Secret Santa",
+                text = if (isSignUpMode) strings.createAccount else strings.appTitle,
                 style = MaterialTheme.typography.headlineMedium
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = if (isSignUpMode) "Register with your real name (Cyrillic / Russian allowed)"
-                else "Sign in to see your groups and match",
+                text = if (isSignUpMode) strings.registerSubtitle else strings.signInSubtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextSecondary
             )
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(20.dp))
 
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = SurfaceWhite,
-                tonalElevation = 0.dp,
                 shadowElevation = 1.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -111,38 +133,37 @@ fun AuthScreen(
                         OutlinedTextField(
                             value = firstName,
                             onValueChange = { firstName = it },
-                            label = { Text("Name (Имя)") },
+                            label = { Text(strings.firstNameLabel) },
+                            placeholder = { Text(strings.firstNameHint) },
                             singleLine = true,
-                            keyboardOptions = KeyboardOptions(
-                                capitalization = KeyboardCapitalization.Words
-                            ),
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
                             value = lastName,
                             onValueChange = { lastName = it },
-                            label = { Text("Surname (Фамилия)") },
+                            label = { Text(strings.lastNameLabel) },
+                            placeholder = { Text(strings.lastNameHint) },
                             singleLine = true,
-                            keyboardOptions = KeyboardOptions(
-                                capitalization = KeyboardCapitalization.Words
-                            ),
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
 
                     OutlinedTextField(
-                        value = email,
-                        onValueChange = { email = it },
-                        label = { Text("Email") },
+                        value = username,
+                        onValueChange = { username = it },
+                        label = { Text(strings.usernameLabel) },
+                        placeholder = { Text(strings.usernameHint) },
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         modifier = Modifier.fillMaxWidth()
                     )
 
                     OutlinedTextField(
                         value = password,
                         onValueChange = { password = it },
-                        label = { Text("Password") },
+                        label = { Text(strings.passwordLabel) },
+                        placeholder = { Text(strings.passwordHint) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -162,12 +183,12 @@ fun AuthScreen(
                     Button(
                         onClick = {
                             if (isSignUpMode) {
-                                onSignUp(email, password, firstName, lastName)
+                                onSignUp(username, password, firstName, lastName)
                             } else {
-                                onSignIn(email, password)
+                                onSignIn(username, password)
                             }
                         },
-                        enabled = !isLoading && email.isNotBlank() && password.length >= 6 &&
+                        enabled = !isLoading && username.isNotBlank() && password.length >= 6 &&
                             (!isSignUpMode || (firstName.isNotBlank() && lastName.isNotBlank())),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -186,7 +207,7 @@ fun AuthScreen(
                             )
                         } else {
                             Text(
-                                text = if (isSignUpMode) "Register & Continue" else "Sign In",
+                                text = if (isSignUpMode) strings.registerBtn else strings.signInBtn,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -198,8 +219,7 @@ fun AuthScreen(
 
             TextButton(onClick = { isSignUpMode = !isSignUpMode }) {
                 Text(
-                    text = if (isSignUpMode) "Already have an account? Sign In"
-                    else "New here? Create an account",
+                    text = if (isSignUpMode) strings.switchToSignIn else strings.switchToRegister,
                     color = SantaRedDark
                 )
             }

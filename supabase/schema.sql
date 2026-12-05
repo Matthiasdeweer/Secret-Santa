@@ -312,3 +312,9 @@ create policy "Users can update their own avatar"
         bucket_id = 'avatars'
         and (storage.foldername(name))[1] = auth.uid()::text
     );
+
+-- 9. EXPLICIT SCHEMA & TABLE GRANTS (fixes "permission denied for table profiles")
+grant usage on schema public to anon, authenticated, service_role;
+grant all on all tables in schema public to authenticated, service_role;
+grant all on all sequences in schema public to authenticated, service_role;
+grant execute on all functions in schema public to authenticated, service_role;

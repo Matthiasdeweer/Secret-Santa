@@ -27,17 +27,30 @@ class SecretSantaRepository {
 
     fun currentUserId(): String? = client.auth.currentUserOrNull()?.id
 
-    suspend fun signUp(email: String, password: String): String {
-        client.auth.signUpWith(Email) {
-            this.email = email.trim()
-            this.password = password
-        }
-        return currentUserId() ?: throw IllegalStateException("Check your email to confirm sign up, or disable email confirmation in Supabase Auth settings.")
+    /**
+     * Converts any UTF-8 username (Latin, Cyrillic, Turkish, Spanish, French)
+     * into a deterministic ASCII email for Supabase Auth so users never need an email.
+     */
+    private fun usernameToInternalEmail(username: String): String {
+        val hex = username.trim().lowercase()
+            .toByteArray(Charsets.UTF_8)
+            .joinToString("") { "%02x".format(it) }
+        return "u_$hex@secretsanta.app"
     }
 
-    suspend fun signIn(email: String, password: String) {
+    suspend fun signUp(username: String, password: String): String {
+        val internalEmail = usernameToInternalEmail(username)
+        client.auth.signUpWith(Email) {
+            this.email = internalEmail
+            this.password = password
+        }
+        return currentUserId() ?: throw IllegalStateException("Disable 'Confirm email' in Supabase Auth settings.")
+    }
+
+    suspend fun signIn(username: String, password: String) {
+        val internalEmail = usernameToInternalEmail(username)
         client.auth.signInWith(Email) {
-            this.email = email.trim()
+            this.email = internalEmail
             this.password = password
         }
     }

@@ -1,5 +1,6 @@
 package com.secretsanta.app.ui
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.secretsanta.app.data.model.Assignment
@@ -8,6 +9,8 @@ import com.secretsanta.app.data.model.Exclusion
 import com.secretsanta.app.data.model.SantaGroup
 import com.secretsanta.app.data.model.UserProfile
 import com.secretsanta.app.data.repository.SecretSantaRepository
+import com.secretsanta.app.ui.i18n.AppLanguage
+import com.secretsanta.app.ui.i18n.LanguagePrefs
 import com.secretsanta.app.ui.screens.ChatChannel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +20,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class AppUiState(
+    val language: AppLanguage = AppLanguage.EN,
     val isSignedIn: Boolean = false,
     val isOnboarding: Boolean = false,
     val isLoading: Boolean = false,
@@ -29,7 +33,7 @@ data class AppUiState(
     val groupMembers: List<UserProfile> = emptyList(),
     val groupExclusions: List<Exclusion> = emptyList(),
     val currentAssignment: Assignment? = null,
-    val activeChatChannel: ChatChannel = ChatChannel.General,
+    val activeChatChannel: ChatChannel = ChatChannel.None,
     val messages: List<ChatMessage> = emptyList()
 )
 
@@ -50,28 +54,43 @@ class MainViewModel(
                 loadInitialData(uid)
             }
         }.onFailure { e ->
-            _uiState.update { it.copy(errorMessage = e.localizedMessage) }
+            _uiState.update { it.copy(errorMessage = friendlyError(e)) }
         }
     }
 
-    fun signIn(email: String, password: String) {
+    fun initLanguage(context: Context) {
+        val saved = LanguagePrefs.load(context)
+        _uiState.update { it.copy(language = saved) }
+    }
+
+    fun setLanguage(context: Context, lang: AppLanguage) {
+        LanguagePrefs.save(context, lang)
+        _uiState.update { it.copy(language = lang) }
+    }
+
+    private fun friendlyError(e: Throwable): String {
+        val msg = e.localizedMessage ?: "Something went wrong"
+        return msg.substringBefore("URL:").substringBefore("Headers:").trim()
+    }
+
+    fun signIn(username: String, password: String) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             runCatching {
-                repo.signIn(email, password)
+                repo.signIn(username, password)
                 val uid = repo.currentUserId() ?: error("Unable to sign in")
                 loadInitialData(uid)
             }.onFailure { e ->
-                _uiState.update { it.copy(isLoading = false, errorMessage = e.localizedMessage) }
+                _uiState.update { it.copy(isLoading = false, errorMessage = friendlyError(e)) }
             }
         }
     }
 
-    fun signUp(email: String, password: String, firstName: String, lastName: String) {
+    fun signUp(username: String, password: String, firstName: String, lastName: String) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             runCatching {
-                val uid = repo.signUp(email, password)
+                val uid = repo.signUp(username, password)
                 val newProfile = UserProfile(
                     id = uid,
                     firstName = firstName.trim(),
@@ -88,7 +107,7 @@ class MainViewModel(
                     )
                 }
             }.onFailure { e ->
-                _uiState.update { it.copy(isLoading = false, errorMessage = e.localizedMessage) }
+                _uiState.update { it.copy(isLoading = false, errorMessage = friendlyError(e)) }
             }
         }
     }
@@ -97,7 +116,7 @@ class MainViewModel(
         viewModelScope.launch {
             chatJob?.cancel()
             repo.signOut()
-            _uiState.value = AppUiState()
+            _uiState.update { AppUiState(language = it.language) }
         }
     }
 
@@ -110,6 +129,7 @@ class MainViewModel(
                 val groups = repo.getMyGroups()
                 val firstDrawn = groups.firstOrNull { it.isDrawn }
                 val assignment = firstDrawn?.let { repo.getMyAssignment(it.id) }
+                val defaultChat = groups.firstOrNull()?.let { ChatChannel.Group(it) } ?: ChatChannel.None
 
                 _uiState.update {
                     it.copy(
@@ -121,13 +141,16 @@ class MainViewModel(
                         profilesById = allProfiles,
                         groups = groups,
                         selectedGroup = firstDrawn,
-                        currentAssignment = assignment
+                        currentAssignment = assignment,
+                        activeChatChannel = defaultChat
                     )
                 }
-                loadMessages(ChatChannel.General)
+                if (defaultChat !is ChatChannel.None) {
+                    loadMessages(defaultChat)
+                }
                 observeRealtimeMessages()
             }.onFailure { e ->
-                _uiState.update { it.copy(isLoading = false, errorMessage = e.localizedMessage) }
+                _uiState.update { it.copy(isLoading = false, errorMessage = friendlyError(e)) }
             }
         }
     }
@@ -174,7 +197,7 @@ class MainViewModel(
                     loadInitialData(uid)
                 }
             }.onFailure { e ->
-                _uiState.update { it.copy(isLoading = false, errorMessage = e.localizedMessage) }
+                _uiState.update { it.copy(isLoading = false, errorMessage = friendlyError(e)) }
             }
         }
     }
@@ -182,11 +205,16 @@ class MainViewModel(
     fun createGroup(name: String, budget: String, date: String) {
         viewModelScope.launch {
             runCatching {
-                repo.createGroup(name, budget, date)
+                val created = repo.createGroup(name, budget, date)
                 val groups = repo.getMyGroups()
-                _uiState.update { it.copy(groups = groups) }
+                _uiState.update {
+                    it.copy(
+                        groups = groups,
+                        activeChatChannel = if (it.activeChatChannel is ChatChannel.None) ChatChannel.Group(created) else it.activeChatChannel
+                    )
+                }
             }.onFailure { e ->
-                _uiState.update { it.copy(errorMessage = e.localizedMessage) }
+                _uiState.update { it.copy(errorMessage = friendlyError(e)) }
             }
         }
     }
@@ -197,9 +225,17 @@ class MainViewModel(
                 repo.joinGroupByCode(code)
                 val groups = repo.getMyGroups()
                 val allProfiles = repo.getAllProfiles().associateBy { it.id }
-                _uiState.update { it.copy(groups = groups, profilesById = allProfiles) }
+                val ch = if (_uiState.value.activeChatChannel is ChatChannel.None && groups.isNotEmpty()) {
+                    ChatChannel.Group(groups.first())
+                } else {
+                    _uiState.value.activeChatChannel
+                }
+                _uiState.update {
+                    it.copy(groups = groups, profilesById = allProfiles, activeChatChannel = ch)
+                }
+                if (ch !is ChatChannel.None) loadMessages(ch)
             }.onFailure { e ->
-                _uiState.update { it.copy(errorMessage = e.localizedMessage) }
+                _uiState.update { it.copy(errorMessage = friendlyError(e)) }
             }
         }
     }
@@ -220,10 +256,6 @@ class MainViewModel(
                 }
             }
         }
-    }
-
-    fun closeGroupDetail() {
-        _uiState.update { it.copy(selectedGroup = null) }
     }
 
     fun addExclusion(userA: String, userB: String) {
@@ -263,7 +295,7 @@ class MainViewModel(
                     )
                 }
             }.onFailure { e ->
-                _uiState.update { it.copy(errorMessage = e.localizedMessage) }
+                _uiState.update { it.copy(errorMessage = friendlyError(e)) }
             }
         }
     }
@@ -294,9 +326,13 @@ class MainViewModel(
     private fun loadMessages(channel: ChatChannel) {
         viewModelScope.launch {
             _uiState.update { it.copy(activeChatChannel = channel) }
+            if (channel is ChatChannel.None) {
+                _uiState.update { it.copy(messages = emptyList()) }
+                return@launch
+            }
             runCatching {
                 val list = when (channel) {
-                    is ChatChannel.General -> repo.getMessages("general")
+                    is ChatChannel.None -> emptyList()
                     is ChatChannel.Group -> repo.getMessages("group", channel.group.id)
                     is ChatChannel.AnonSanta -> repo.getMessages("anon").filter {
                         (it.senderId == _uiState.value.currentUserId && it.recipientId == channel.recipientId) ||
@@ -313,7 +349,7 @@ class MainViewModel(
         viewModelScope.launch {
             runCatching {
                 when (channel) {
-                    is ChatChannel.General -> repo.sendMessage("general", body)
+                    is ChatChannel.None -> {}
                     is ChatChannel.Group -> repo.sendMessage("group", body, groupId = channel.group.id)
                     is ChatChannel.AnonSanta -> repo.sendMessage(
                         channelType = "anon",
@@ -333,7 +369,7 @@ class MainViewModel(
                 repo.observeNewMessages("public-messages").collect { msg ->
                     val current = _uiState.value
                     val matchesActive = when (val ch = current.activeChatChannel) {
-                        is ChatChannel.General -> msg.channelType == "general"
+                        is ChatChannel.None -> false
                         is ChatChannel.Group -> msg.channelType == "group" && msg.groupId == ch.group.id
                         is ChatChannel.AnonSanta -> msg.channelType == "anon" &&
                             ((msg.senderId == current.currentUserId && msg.recipientId == ch.recipientId) ||

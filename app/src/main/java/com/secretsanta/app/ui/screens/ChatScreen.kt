@@ -1,7 +1,9 @@
 package com.secretsanta.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -18,6 +20,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -36,26 +39,35 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.secretsanta.app.data.model.ChatMessage
 import com.secretsanta.app.data.model.SantaGroup
 import com.secretsanta.app.data.model.UserProfile
 import com.secretsanta.app.ui.components.SelectablePillChip
 import com.secretsanta.app.ui.components.UserAvatar
+import com.secretsanta.app.ui.i18n.AppStrings
 import com.secretsanta.app.ui.theme.BorderLight
+import com.secretsanta.app.ui.theme.SantaBlush
 import com.secretsanta.app.ui.theme.SantaRed
 import com.secretsanta.app.ui.theme.SurfaceWhite
 import com.secretsanta.app.ui.theme.TextPrimary
 import com.secretsanta.app.ui.theme.TextSecondary
 
 sealed class ChatChannel {
-    data object General : ChatChannel()
+    data object None : ChatChannel()
     data class Group(val group: SantaGroup) : ChatChannel()
     data class AnonSanta(val recipientId: String, val recipientName: String, val isFromSanta: Boolean) : ChatChannel()
 }
 
+private val CHAT_STICKERS = listOf(
+    "🎅", "🎄", "🎁", "⛄", "🦌", "❄️", "🔔", "🧦",
+    "🍪", "✨", "🎉", "❤️", "😂", "🤔", "👍", "🤫"
+)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ChatScreen(
+    strings: AppStrings,
     currentUserId: String,
     groups: List<SantaGroup>,
     profilesById: Map<String, UserProfile>,
@@ -65,6 +77,7 @@ fun ChatScreen(
     onSendMessage: (String) -> Unit
 ) {
     var draft by remember { mutableStateOf("") }
+    var showStickers by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
     LaunchedEffect(messages.size) {
@@ -74,7 +87,7 @@ fun ChatScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Channel selector header
+        // Channel selector header (only Party groups & Anon Santa Q&A — no General chat)
         Surface(
             color = SurfaceWhite,
             border = BorderStroke(1.dp, BorderLight),
@@ -84,16 +97,11 @@ fun ChatScreen(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Chat", style = MaterialTheme.typography.headlineMedium)
+                Text(strings.chatTitle, style = MaterialTheme.typography.headlineMedium)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    SelectablePillChip(
-                        label = "General",
-                        selected = activeChannel is ChatChannel.General,
-                        onClick = { onSelectChannel(ChatChannel.General) }
-                    )
                     groups.forEach { group ->
                         SelectablePillChip(
                             label = group.name,
@@ -112,6 +120,30 @@ fun ChatScreen(
             }
         }
 
+        if (activeChannel is ChatChannel.None) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = SurfaceWhite,
+                    border = BorderStroke(1.dp, BorderLight)
+                ) {
+                    Text(
+                        text = strings.noChatGroups,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = TextSecondary,
+                        modifier = Modifier.padding(20.dp)
+                    )
+                }
+            }
+            return@Column
+        }
+
         // Messages list
         LazyColumn(
             state = listState,
@@ -125,10 +157,12 @@ fun ChatScreen(
                 val isMe = msg.senderId == currentUserId
                 val senderProfile = profilesById[msg.senderId]
                 val displayName = when {
-                    msg.channelType == "anon" && msg.isFromSanta && !isMe -> "Your Secret Santa"
-                    isMe -> "You"
+                    msg.channelType == "anon" && msg.isFromSanta && !isMe -> strings.yourSecretSanta
+                    isMe -> strings.youLabel
                     else -> senderProfile?.fullName ?: "Friend"
                 }
+                val isSticker = msg.body.startsWith("[sticker:") && msg.body.endsWith("]")
+                val stickerGlyph = if (isSticker) msg.body.removePrefix("[sticker:").removeSuffix("]") else ""
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -144,26 +178,78 @@ fun ChatScreen(
                         Spacer(Modifier.width(8.dp))
                     }
 
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (isMe) SantaRed else SurfaceWhite,
-                        border = if (isMe) null else BorderStroke(1.dp, BorderLight),
-                        modifier = Modifier.widthIn(max = 280.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    if (isSticker) {
+                        Column(horizontalAlignment = if (isMe) Alignment.End else Alignment.Start) {
                             if (!isMe) {
                                 Text(
                                     text = displayName,
                                     style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
                                     color = TextSecondary
                                 )
                             }
-                            Text(
-                                text = msg.body,
-                                color = if (isMe) Color.White else TextPrimary,
-                                style = MaterialTheme.typography.bodyLarge
-                            )
+                            Text(text = stickerGlyph, fontSize = 46.sp)
+                        }
+                    } else {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (isMe) SantaRed else SurfaceWhite,
+                            border = if (isMe) null else BorderStroke(1.dp, BorderLight),
+                            modifier = Modifier.widthIn(max = 280.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                                if (!isMe) {
+                                    Text(
+                                        text = displayName,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = TextSecondary
+                                    )
+                                }
+                                Text(
+                                    text = msg.body,
+                                    color = if (isMe) Color.White else TextPrimary,
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Sticker tray
+        if (showStickers) {
+            Surface(
+                color = SurfaceWhite,
+                border = BorderStroke(1.dp, BorderLight),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text(
+                        strings.stickersLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextSecondary,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        CHAT_STICKERS.forEach { sticker ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = SantaBlush,
+                                modifier = Modifier.clickable {
+                                    onSendMessage("[sticker:$sticker]")
+                                    showStickers = false
+                                }
+                            ) {
+                                Text(
+                                    text = sticker,
+                                    fontSize = 28.sp,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -177,13 +263,20 @@ fun ChatScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                IconButton(onClick = { showStickers = !showStickers }) {
+                    Icon(
+                        Icons.Outlined.EmojiEmotions,
+                        contentDescription = strings.stickersLabel,
+                        tint = if (showStickers) SantaRed else TextSecondary
+                    )
+                }
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it },
-                    placeholder = { Text("Write a message...") },
+                    placeholder = { Text(strings.messageHint) },
                     maxLines = 3,
                     shape = RoundedCornerShape(24.dp),
                     modifier = Modifier.weight(1f)

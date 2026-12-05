@@ -17,6 +17,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -24,7 +25,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.secretsanta.app.ui.i18n.stringsFor
 import com.secretsanta.app.ui.screens.AuthScreen
 import com.secretsanta.app.ui.screens.ChatChannel
 import com.secretsanta.app.ui.screens.ChatScreen
@@ -51,15 +54,22 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun SecretSantaRoot(vm: MainViewModel = viewModel()) {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { vm.initLanguage(context) }
+
     val state by vm.uiState.collectAsState()
+    val strings = remember(state.language) { stringsFor(state.language) }
     var selectedTab by remember { mutableIntStateOf(0) }
     var viewingGroupDetail by remember { mutableStateOf(false) }
 
     when {
         !state.isSignedIn -> {
             AuthScreen(
+                language = state.language,
+                strings = strings,
                 isLoading = state.isLoading,
                 errorMessage = state.errorMessage,
+                onSelectLanguage = { vm.setLanguage(context, it) },
                 onSignIn = vm::signIn,
                 onSignUp = vm::signUp
             )
@@ -68,8 +78,11 @@ private fun SecretSantaRoot(vm: MainViewModel = viewModel()) {
         state.isOnboarding -> {
             ProfileQuestionnaireScreen(
                 profile = state.currentProfile,
+                language = state.language,
+                strings = strings,
                 isLoading = state.isLoading,
                 isOnboarding = true,
+                onSelectLanguage = { vm.setLanguage(context, it) },
                 onSaveProfile = vm::saveProfile
             )
         }
@@ -111,29 +124,29 @@ private fun SecretSantaRoot(vm: MainViewModel = viewModel()) {
                         NavigationBarItem(
                             selected = selectedTab == 0,
                             onClick = { selectedTab = 0 },
-                            icon = { Icon(Icons.Outlined.Groups, contentDescription = "Groups") },
-                            label = { Text("Groups") },
+                            icon = { Icon(Icons.Outlined.Groups, contentDescription = strings.navGroups) },
+                            label = { Text(strings.navGroups) },
                             colors = navColors
                         )
                         NavigationBarItem(
                             selected = selectedTab == 1,
                             onClick = { selectedTab = 1 },
-                            icon = { Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = "Chat") },
-                            label = { Text("Chat") },
+                            icon = { Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = strings.navChat) },
+                            label = { Text(strings.navChat) },
                             colors = navColors
                         )
                         NavigationBarItem(
                             selected = selectedTab == 2,
                             onClick = { selectedTab = 2 },
-                            icon = { Icon(Icons.Outlined.CardGiftcard, contentDescription = "My Match") },
-                            label = { Text("My Match") },
+                            icon = { Icon(Icons.Outlined.CardGiftcard, contentDescription = strings.navMatch) },
+                            label = { Text(strings.navMatch) },
                             colors = navColors
                         )
                         NavigationBarItem(
                             selected = selectedTab == 3,
                             onClick = { selectedTab = 3 },
-                            icon = { Icon(Icons.Outlined.PersonOutline, contentDescription = "Profile") },
-                            label = { Text("Profile") },
+                            icon = { Icon(Icons.Outlined.PersonOutline, contentDescription = strings.navProfile) },
+                            label = { Text(strings.navProfile) },
                             colors = navColors
                         )
                     }
@@ -142,6 +155,7 @@ private fun SecretSantaRoot(vm: MainViewModel = viewModel()) {
                 Box(modifier = Modifier.padding(padding)) {
                     when (selectedTab) {
                         0 -> GroupsScreen(
+                            strings = strings,
                             groups = state.groups,
                             onCreateGroup = vm::createGroup,
                             onJoinGroup = vm::joinGroup,
@@ -152,6 +166,7 @@ private fun SecretSantaRoot(vm: MainViewModel = viewModel()) {
                         )
 
                         1 -> ChatScreen(
+                            strings = strings,
                             currentUserId = state.currentUserId,
                             groups = state.groups,
                             profilesById = state.profilesById,
@@ -165,6 +180,7 @@ private fun SecretSantaRoot(vm: MainViewModel = viewModel()) {
                             val drawnGroups = state.groups.filter { it.isDrawn }
                             val receiver = state.currentAssignment?.receiverId?.let { state.profilesById[it] }
                             MatchScreen(
+                                strings = strings,
                                 drawnGroups = drawnGroups,
                                 selectedGroup = state.selectedGroup,
                                 assignment = state.currentAssignment,
@@ -186,8 +202,11 @@ private fun SecretSantaRoot(vm: MainViewModel = viewModel()) {
 
                         3 -> ProfileQuestionnaireScreen(
                             profile = state.currentProfile,
+                            language = state.language,
+                            strings = strings,
                             isLoading = state.isLoading,
                             isOnboarding = false,
+                            onSelectLanguage = { vm.setLanguage(context, it) },
                             onSaveProfile = vm::saveProfile,
                             onSignOut = vm::signOut
                         )

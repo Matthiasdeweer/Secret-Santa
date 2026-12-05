@@ -54,6 +54,7 @@ import com.secretsanta.app.data.model.Exclusion
 import com.secretsanta.app.data.model.SantaGroup
 import com.secretsanta.app.data.model.UserProfile
 import com.secretsanta.app.ui.components.UserAvatar
+import com.secretsanta.app.ui.i18n.AppStrings
 import com.secretsanta.app.ui.theme.BackgroundOffWhite
 import com.secretsanta.app.ui.theme.BorderLight
 import com.secretsanta.app.ui.theme.SantaBlush
@@ -65,6 +66,7 @@ import com.secretsanta.app.ui.theme.TextSecondary
 
 @Composable
 fun GroupsScreen(
+    strings: AppStrings,
     groups: List<SantaGroup>,
     onCreateGroup: (name: String, budget: String, date: String) -> Unit,
     onJoinGroup: (code: String) -> Unit,
@@ -79,7 +81,7 @@ fun GroupsScreen(
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text("Secret Santa Groups", style = MaterialTheme.typography.headlineMedium)
+        Text(strings.groupsTitle, style = MaterialTheme.typography.headlineMedium)
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -93,7 +95,7 @@ fun GroupsScreen(
             ) {
                 Icon(Icons.Outlined.Add, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
-                Text("Create")
+                Text(strings.createBtn)
             }
             OutlinedButton(
                 onClick = { showJoinDialog = true },
@@ -102,7 +104,7 @@ fun GroupsScreen(
             ) {
                 Icon(Icons.Outlined.GroupAdd, contentDescription = null, tint = SantaRed)
                 Spacer(Modifier.width(6.dp))
-                Text("Join Code", color = SantaRed)
+                Text(strings.joinCodeBtn, color = SantaRed)
             }
         }
 
@@ -118,9 +120,9 @@ fun GroupsScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text("No groups yet", style = MaterialTheme.typography.titleMedium)
+                    Text(strings.noGroupsTitle, style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Create a group for your friends or join with a 6-character invite code.",
+                        strings.noGroupsBody,
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary
                     )
@@ -183,25 +185,25 @@ fun GroupsScreen(
 
         AlertDialog(
             onDismissRequest = { showCreateDialog = false },
-            title = { Text("Create Group") },
+            title = { Text(strings.createGroupTitle) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
-                        label = { Text("Group Name") },
+                        label = { Text(strings.groupNameHint) },
                         singleLine = true
                     )
                     OutlinedTextField(
                         value = budget,
                         onValueChange = { budget = it },
-                        label = { Text("Budget (e.g. \$25 or 2000₽)") },
+                        label = { Text(strings.budgetHint) },
                         singleLine = true
                     )
                     OutlinedTextField(
                         value = date,
                         onValueChange = { date = it },
-                        label = { Text("Exchange Date (e.g. Dec 25)") },
+                        label = { Text(strings.dateHint) },
                         singleLine = true
                     )
                 }
@@ -215,11 +217,11 @@ fun GroupsScreen(
                     enabled = name.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(containerColor = SantaRed)
                 ) {
-                    Text("Create")
+                    Text(strings.createBtn)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showCreateDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showCreateDialog = false }) { Text(strings.cancelBtn) }
             }
         )
     }
@@ -229,12 +231,12 @@ fun GroupsScreen(
 
         AlertDialog(
             onDismissRequest = { showJoinDialog = false },
-            title = { Text("Join Group") },
+            title = { Text(strings.joinGroupTitle) },
             text = {
                 OutlinedTextField(
                     value = code,
                     onValueChange = { code = it.uppercase() },
-                    label = { Text("6-Character Invite Code") },
+                    label = { Text(strings.inviteCodeHint) },
                     singleLine = true
                 )
             },
@@ -247,11 +249,11 @@ fun GroupsScreen(
                     enabled = code.trim().length >= 4,
                     colors = ButtonDefaults.buttonColors(containerColor = SantaRed)
                 ) {
-                    Text("Join")
+                    Text(strings.joinBtn)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showJoinDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showJoinDialog = false }) { Text(strings.cancelBtn) }
             }
         )
     }

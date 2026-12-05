@@ -4,6 +4,16 @@ const SUPABASE_URL = 'https://rpfdoaufvzyfynhfltdi.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_ht1z17BS9uPAy2xgagrsQw_4DfY6aTh';
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+const LANGS = {
+  en: { label: 'English', createAcc: 'Create Account', title: 'Secret Santa', signInSub: 'Sign in with your username and password', regSub: 'Pick your language & register', firstHint: 'Name (e.g. Matthias)', lastHint: 'Surname (e.g. De Weer)', userHint: 'Username (no email needed)', passHint: 'Password (min 6 chars)', regBtn: 'Register & Continue', signBtn: 'Sign In', toSignIn: 'Already have an account? Sign In', toReg: 'New here? Create an account', navGroups: 'Groups', navChat: 'Chat', navMatch: 'My Match', navProf: 'Profile', settings: 'Settings — Language', noChat: 'Create or join a Secret Santa party to chat.', msgHint: 'Write a message...', saveEnter: 'Save & Enter App', save: 'Save Changes', signOut: 'Sign Out' },
+  fr: { label: 'Français', createAcc: 'Créer un compte', title: 'Secret Santa', signInSub: 'Connectez-vous avec votre pseudo et mot de passe', regSub: 'Choisissez votre langue et inscrivez-vous', firstHint: 'Prénom (ex. Matthias)', lastHint: 'Nom (ex. Dupont)', userHint: 'Pseudo (pas besoin d\'e-mail)', passHint: 'Mot de passe (min 6 car.)', regBtn: 'S\'inscrire et continuer', signBtn: 'Se connecter', toSignIn: 'Déjà un compte ? Se connecter', toReg: 'Nouveau ? Créer un compte', navGroups: 'Groupes', navChat: 'Chat', navMatch: 'Mon Tirage', navProf: 'Profil', settings: 'Paramètres — Langue', noChat: 'Créez ou rejoignez un groupe pour discuter.', msgHint: 'Écrire un message...', saveEnter: 'Enregistrer et entrer', save: 'Enregistrer', signOut: 'Se déconnecter' },
+  ru: { label: 'Русский', createAcc: 'Регистрация', title: 'Тайный Санта', signInSub: 'Войдите по логину и паролю', regSub: 'Выберите язык и зарегистрируйтесь', firstHint: 'Имя (напр. Иван)', lastHint: 'Фамилия (напр. Петров)', userHint: 'Логин (почта не нужна)', passHint: 'Пароль (мин. 6 символов)', regBtn: 'Зарегистрироваться', signBtn: 'Войти', toSignIn: 'Уже есть аккаунт? Войти', toReg: 'Нет аккаунта? Создать', navGroups: 'Группы', navChat: 'Чат', navMatch: 'Кому дарю', navProf: 'Профиль', settings: 'Настройки — Язык', noChat: 'Создайте или вступите в группу, чтобы общаться.', msgHint: 'Написать сообщение...', saveEnter: 'Сохранить и войти', save: 'Сохранить', signOut: 'Выйти' },
+  tr: { label: 'Türkçe', createAcc: 'Hesap Oluştur', title: 'Gizli Noel Baba', signInSub: 'Kullanıcı adı ve şifre ile giriş yap', regSub: 'Dilini seç ve kayıt ol', firstHint: 'Ad (ör. Mehmet)', lastHint: 'Soyad (ör. Yılmaz)', userHint: 'Kullanıcı Adı (e-posta gerekmez)', passHint: 'Şifre (en az 6 karakter)', regBtn: 'Kayıt Ol ve Devam Et', signBtn: 'Giriş Yap', toSignIn: 'Zaten hesabın var mı? Giriş Yap', toReg: 'Yeni misin? Hesap oluştur', navGroups: 'Gruplar', navChat: 'Sohbet', navMatch: 'Eşleşmem', navProf: 'Profil', settings: 'Ayarlar — Dil', noChat: 'Sohbet etmek için bir gruba katıl.', msgHint: 'Bir mesaj yaz...', saveEnter: 'Kaydet ve Giriş Yap', save: 'Değişiklikleri Kaydet', signOut: 'Çıkış Yap' },
+  es: { label: 'Español', createAcc: 'Crear Cuenta', title: 'Amigo Invisible', signInSub: 'Inicia sesión con tu usuario y contraseña', regSub: 'Elige tu idioma y regístrate', firstHint: 'Nombre (ej. Carlos)', lastHint: 'Apellido (ej. García)', userHint: 'Usuario (sin correo)', passHint: 'Contraseña (mín. 6)', regBtn: 'Registrarse y continuar', signBtn: 'Iniciar Sesión', toSignIn: '¿Ya tienes cuenta? Inicia sesión', toReg: '¿Nuevo aquí? Crear una cuenta', navGroups: 'Grupos', navChat: 'Chat', navMatch: 'Mi Amigo', navProf: 'Perfil', settings: 'Ajustes — Idioma', noChat: 'Únete a un grupo para chatear.', msgHint: 'Escribe un mensaje...', saveEnter: 'Guardar y Entrar', save: 'Guardar Cambios', signOut: 'Cerrar Sesión' }
+};
+
+const STICKERS = ['🎅', '🎄', '🎁', '⛄', '🦌', '❄️', '🔔', '🧦', '🍪', '✨', '🎉', '❤️', '😂', '🤔', '👍', '🤫'];
+
 const CATEGORIES = [
   { title: 'Drinks & Snacks', options: ['Coffee', 'Tea / Matcha', 'Chocolate & Sweets', 'Savory Snacks', 'Craft Soda / Juice'] },
   { title: 'Hobbies & Free Time', options: ['Video Games', 'Books & Manga', 'Music & Vinyl', 'Cooking & Baking', 'Fitness & Sport', 'Art & DIY'] },
@@ -40,25 +50,34 @@ const IDEA_MAP = {
 };
 
 const state = {
+  lang: localStorage.getItem('ss_lang') || 'en',
   user: null,
   profile: null,
   profilesById: {},
   groups: [],
   selectedGroup: null,
   groupMembers: [],
-  groupExclusions: [],
   assignment: null,
-  tab: 'groups', // 'groups' | 'chat' | 'match' | 'profile'
+  tab: 'groups',
   viewingGroupDetail: false,
   isOnboarding: false,
   isSignUp: false,
+  showStickers: false,
   error: '',
-  chatChannel: { type: 'general', groupId: null, recipientId: null, recipientName: '', isFromSanta: false },
+  chatChannel: { type: 'none', groupId: null, recipientId: null, recipientName: '', isFromSanta: false },
   messages: [],
   realtimeSub: null,
   pendingAvatarBlob: null,
   pendingAvatarPreview: ''
 };
+
+const t = () => LANGS[state.lang] || LANGS.en;
+
+function usernameToEmail(username) {
+  const bytes = new TextEncoder().encode(username.trim().toLowerCase());
+  const hex = Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
+  return `u_${hex}@secretsanta.app`;
+}
 
 const esc = (s = '') => String(s)
   .replace(/&/g, '&amp;')
@@ -121,6 +140,10 @@ async function loadAllData() {
   state.profilesById = Object.fromEntries((allProfiles || []).map(p => [p.id, p]));
   state.groups = groups || [];
 
+  if (state.groups.length && state.chatChannel.type === 'none') {
+    state.chatChannel = { type: 'group', groupId: state.groups[0].id, recipientId: null, recipientName: '', isFromSanta: false };
+  }
+
   const firstDrawn = state.groups.find(g => g.is_drawn) || null;
   state.selectedGroup = firstDrawn;
   if (firstDrawn) {
@@ -135,6 +158,7 @@ async function loadAllData() {
 
 async function loadMessages() {
   const ch = state.chatChannel;
+  if (ch.type === 'none') { state.messages = []; return; }
   let query = supabase.from('messages').select('*').eq('channel_type', ch.type).order('created_at', { ascending: true });
   if (ch.type === 'group' && ch.groupId) {
     query = query.eq('group_id', ch.groupId);
@@ -158,7 +182,6 @@ function subscribeRealtime() {
       const ch = state.chatChannel;
       const uid = state.user?.id;
       const match =
-        (ch.type === 'general' && msg.channel_type === 'general') ||
         (ch.type === 'group' && msg.channel_type === 'group' && msg.group_id === ch.groupId) ||
         (ch.type === 'anon' && msg.channel_type === 'anon' &&
           ((msg.sender_id === uid && msg.recipient_id === ch.recipientId) ||
@@ -206,30 +229,45 @@ function render() {
   bindNav();
 }
 
+function renderLangChips() {
+  return `<div class="chips" style="justify-content:center">${Object.entries(LANGS).map(([k, v]) =>
+    `<span class="chip ${state.lang === k ? 'selected' : ''}" data-lang="${k}">${v.label}</span>`
+  ).join('')}</div>`;
+}
+
 function renderAuth() {
+  const s = t();
   return `
     <div class="main-content" style="display:flex;flex-direction:column;justify-content:center;min-height:100dvh">
+      <div style="margin-bottom:18px">${renderLangChips()}</div>
       <div style="text-align:center;margin-bottom:20px">
-        <div style="width:60px;height:60px;border-radius:16px;background:var(--blush);color:var(--red);display:inline-flex;align-items:center;justify-content:center;font-size:28px;margin-bottom:12px">🎁</div>
-        <h1>${state.isSignUp ? 'Create Account' : 'Secret Santa'}</h1>
-        <div class="muted">${state.isSignUp ? 'Russian / Cyrillic names allowed' : 'Sign in to see your groups and match'}</div>
+        <img src="icon.jpg" alt="Icon" style="width:64px;height:64px;border-radius:16px;object-fit:cover;margin-bottom:12px" />
+        <h1>${state.isSignUp ? s.createAcc : s.title}</h1>
+        <div class="muted">${state.isSignUp ? s.regSub : s.signInSub}</div>
       </div>
       <div class="card">
         ${state.isSignUp ? `
-          <input id="firstName" class="input" placeholder="Name (Имя)" />
-          <input id="lastName" class="input" placeholder="Surname (Фамилия)" />
+          <input id="firstName" class="input" placeholder="${esc(s.firstHint)}" />
+          <input id="lastName" class="input" placeholder="${esc(s.lastHint)}" />
         ` : ''}
-        <input id="email" class="input" type="email" placeholder="Email" />
-        <input id="password" class="input" type="password" placeholder="Password (min 6 chars)" />
+        <input id="username" class="input" placeholder="${esc(s.userHint)}" />
+        <input id="password" class="input" type="password" placeholder="${esc(s.passHint)}" />
         ${state.error ? `<div class="error-text">${esc(state.error)}</div>` : ''}
-        <button id="authSubmit" class="btn btn-primary">${state.isSignUp ? 'Register & Continue' : 'Sign In'}</button>
+        <button id="authSubmit" class="btn btn-primary">${state.isSignUp ? s.regBtn : s.signBtn}</button>
       </div>
-      <button id="toggleAuth" class="btn btn-ghost">${state.isSignUp ? 'Already have an account? Sign In' : 'New here? Create an account'}</button>
+      <button id="toggleAuth" class="btn btn-ghost">${state.isSignUp ? s.toSignIn : s.toReg}</button>
     </div>
   `;
 }
 
 function bindAuth() {
+  document.querySelectorAll('[data-lang]').forEach(el => {
+    el.onclick = () => {
+      state.lang = el.getAttribute('data-lang');
+      localStorage.setItem('ss_lang', state.lang);
+      render();
+    };
+  });
   document.getElementById('toggleAuth').onclick = () => {
     state.isSignUp = !state.isSignUp;
     state.error = '';
@@ -237,15 +275,17 @@ function bindAuth() {
   };
   document.getElementById('authSubmit').onclick = async () => {
     state.error = '';
-    const email = document.getElementById('email').value.trim();
+    const username = document.getElementById('username').value.trim();
     const password = document.getElementById('password').value;
+    if (!username || password.length < 6) { state.error = 'Username & 6+ char password required.'; render(); return; }
+    const email = usernameToEmail(username);
     if (state.isSignUp) {
       const first_name = document.getElementById('firstName').value.trim();
       const last_name = document.getElementById('lastName').value.trim();
       if (!first_name || !last_name) { state.error = 'Please enter your name and surname.'; render(); return; }
       const { data, error } = await supabase.auth.signUp({ email, password });
       if (error) { state.error = error.message; render(); return; }
-      if (!data.user) { state.error = 'Check your email to confirm sign up.'; render(); return; }
+      if (!data.user) { state.error = 'Disable Confirm Email in Supabase Auth.'; render(); return; }
       state.user = data.user;
       await supabase.from('profiles').upsert({ id: data.user.id, first_name, last_name });
       await loadAllData();
@@ -259,14 +299,15 @@ function bindAuth() {
 }
 
 function renderProfileForm(isOnboarding) {
+  const s = t();
   const p = state.profile;
   const interests = new Set(p.interests || []);
   const dislikes = new Set(p.dislikes || []);
   const preview = state.pendingAvatarPreview || p.avatar_url;
 
   return `
-    <h1>${isOnboarding ? 'Quick Gift Questionnaire' : 'Your Profile'}</h1>
-    <p class="muted" style="margin-top:0">Tap what you like so your Secret Santa knows what to get without you having to explain.</p>
+    <h1>${isOnboarding ? 'Quick Gift Questionnaire' : s.navProf}</h1>
+    ${!isOnboarding ? `<div class="card"><h2>${s.settings}</h2>${renderLangChips()}</div>` : ''}
 
     <div class="card">
       <div class="row" style="margin-bottom:14px">
@@ -276,8 +317,8 @@ function renderProfileForm(isOnboarding) {
           <input id="pfpInput" type="file" accept="image/*" hidden />
         </label>
       </div>
-      <input id="profFirst" class="input" value="${esc(p.first_name)}" placeholder="Name (Имя)" />
-      <input id="profLast" class="input" value="${esc(p.last_name)}" placeholder="Surname (Фамилия)" />
+      <input id="profFirst" class="input" value="${esc(p.first_name)}" placeholder="${esc(s.firstHint)}" />
+      <input id="profLast" class="input" value="${esc(p.last_name)}" placeholder="${esc(s.lastHint)}" />
     </div>
 
     ${CATEGORIES.map(cat => `
@@ -311,12 +352,19 @@ function renderProfileForm(isOnboarding) {
     </div>
 
     ${state.error ? `<div class="error-text">${esc(state.error)}</div>` : ''}
-    <button id="saveProfileBtn" class="btn btn-primary" style="margin-bottom:10px">${isOnboarding ? 'Save & Enter App' : 'Save Changes'}</button>
-    ${!isOnboarding ? `<button id="signOutBtn" class="btn btn-outline">Sign Out</button>` : ''}
+    <button id="saveProfileBtn" class="btn btn-primary" style="margin-bottom:10px">${isOnboarding ? s.saveEnter : s.save}</button>
+    ${!isOnboarding ? `<button id="signOutBtn" class="btn btn-outline">${s.signOut}</button>` : ''}
   `;
 }
 
 function bindProfileForm(isOnboarding) {
+  document.querySelectorAll('[data-lang]').forEach(el => {
+    el.onclick = () => {
+      state.lang = el.getAttribute('data-lang');
+      localStorage.setItem('ss_lang', state.lang);
+      render();
+    };
+  });
   document.getElementById('pfpInput').onchange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -402,7 +450,7 @@ function bindProfileForm(isOnboarding) {
 
 function renderGroups() {
   return `
-    <h1>Secret Santa Groups</h1>
+    <h1>Secret Santa Parties</h1>
     <div class="row" style="margin:12px 0 16px">
       <button id="createGroupBtn" class="btn btn-primary" style="flex:1">+ Create</button>
       <button id="joinGroupBtn" class="btn btn-outline" style="flex:1">Join Code</button>
@@ -410,8 +458,8 @@ function renderGroups() {
     ${state.error ? `<div class="error-text">${esc(state.error)}</div>` : ''}
     ${state.groups.length === 0 ? `
       <div class="card" style="text-align:center;padding:24px">
-        <h2>No groups yet</h2>
-        <div class="muted">Create a group for your friends or join with a 6-character invite code.</div>
+        <h2>No parties yet</h2>
+        <div class="muted">Create a party for your friends or join with a 6-character invite code.</div>
       </div>
     ` : state.groups.map(g => `
       <div class="card" data-group-id="${esc(g.id)}" style="cursor:pointer">
@@ -430,9 +478,9 @@ function renderGroups() {
 
 function bindGroups() {
   document.getElementById('createGroupBtn').onclick = async () => {
-    const name = prompt('Group name (e.g. Friends 2026):');
+    const name = prompt('Party name (e.g. Friends 2026):');
     if (!name?.trim()) return;
-    const budget = prompt('Budget (e.g. $25 or 2000₽):') || '';
+    const budget = prompt('Budget (e.g. €25 or 2000₽):') || '';
     const exchange_date = prompt('Exchange date (e.g. Dec 25):') || '';
     const invite_code = Math.random().toString(36).substring(2, 8).toUpperCase();
     const { data, error } = await supabase.from('groups').insert({
@@ -459,13 +507,9 @@ function bindGroups() {
     el.onclick = async () => {
       const id = el.getAttribute('data-group-id');
       state.selectedGroup = state.groups.find(g => g.id === id);
-      const [{ data: memberRows }, { data: exclusions }] = await Promise.all([
-        supabase.from('group_members').select('user_id').eq('group_id', id),
-        supabase.from('exclusions').select('*').eq('group_id', id)
-      ]);
+      const { data: memberRows } = await supabase.from('group_members').select('user_id').eq('group_id', id);
       const ids = new Set((memberRows || []).map(r => r.user_id));
       state.groupMembers = Object.values(state.profilesById).filter(p => ids.has(p.id));
-      state.groupExclusions = exclusions || [];
       state.viewingGroupDetail = true;
       render();
     };
@@ -478,7 +522,7 @@ function renderGroupDetail() {
   return `
     <div class="row-between" style="margin-bottom:14px">
       <button id="backGroupsBtn" class="btn btn-outline" style="width:auto;padding:8px 14px">← Back</button>
-      <button id="openGroupChatBtn" class="btn btn-outline" style="width:auto;padding:8px 14px">Group Chat</button>
+      <button id="openGroupChatBtn" class="btn btn-outline" style="width:auto;padding:8px 14px">Party Chat</button>
     </div>
     <h1>${esc(g.name)}</h1>
     <div class="card row-between">
@@ -549,7 +593,7 @@ function renderMatch() {
       <h1>My Match</h1>
       <div class="card">
         <h2>No draw yet</h2>
-        <div class="muted">Once a group creator taps "Draw Names", your Secret Santa match will appear here.</div>
+        <div class="muted">Once a party creator taps "Draw Names", your match will appear here.</div>
       </div>
     `;
   }
@@ -633,37 +677,58 @@ function bindMatch() {
 }
 
 function renderChat() {
+  const s = t();
   const ch = state.chatChannel;
   const uid = state.user.id;
   return `
     <div class="chat-header">
-      <h1 style="margin-bottom:8px">Chat</h1>
+      <h1 style="margin-bottom:8px">${s.navChat}</h1>
       <div class="chips">
-        <span class="chip ${ch.type === 'general' ? 'selected' : ''}" data-chat-general="1">General</span>
         ${state.groups.map(g => `<span class="chip ${ch.type === 'group' && ch.groupId === g.id ? 'selected' : ''}" data-chat-group="${esc(g.id)}">${esc(g.name)}</span>`).join('')}
         ${ch.type === 'anon' ? `<span class="chip selected">Anon: ${esc(ch.recipientName)}</span>` : ''}
       </div>
     </div>
-    <div id="chatMessages" class="chat-messages">
-      ${state.messages.map(m => {
-        const isMe = m.sender_id === uid;
-        const sender = state.profilesById[m.sender_id];
-        const name = (m.channel_type === 'anon' && m.is_from_santa && !isMe) ? 'Your Secret Santa' : (isMe ? 'You' : fullName(sender));
-        return `
-          <div class="msg-row ${isMe ? 'me' : ''}">
-            ${!isMe ? avatarHtml(name, (m.channel_type === 'anon' && m.is_from_santa) ? '' : sender?.avatar_url, 30) : ''}
-            <div class="msg-bubble">
-              ${!isMe ? `<div class="msg-sender">${esc(name)}</div>` : ''}
-              <div>${esc(m.body)}</div>
+    ${ch.type === 'none' ? `
+      <div class="main-content" style="display:flex;align-items:center;justify-content:center">
+        <div class="card muted" style="text-align:center">${esc(s.noChat)}</div>
+      </div>
+    ` : `
+      <div id="chatMessages" class="chat-messages">
+        ${state.messages.map(m => {
+          const isMe = m.sender_id === uid;
+          const sender = state.profilesById[m.sender_id];
+          const name = (m.channel_type === 'anon' && m.is_from_santa && !isMe) ? 'Your Secret Santa' : (isMe ? 'You' : fullName(sender));
+          const isSticker = m.body.startsWith('[sticker:') && m.body.endsWith(']');
+          const glyph = isSticker ? m.body.slice(9, -1) : '';
+          return `
+            <div class="msg-row ${isMe ? 'me' : ''}">
+              ${!isMe ? avatarHtml(name, (m.channel_type === 'anon' && m.is_from_santa) ? '' : sender?.avatar_url, 30) : ''}
+              ${isSticker ? `
+                <div>
+                  ${!isMe ? `<div class="msg-sender">${esc(name)}</div>` : ''}
+                  <div style="font-size:44px;line-height:1.1">${esc(glyph)}</div>
+                </div>
+              ` : `
+                <div class="msg-bubble">
+                  ${!isMe ? `<div class="msg-sender">${esc(name)}</div>` : ''}
+                  <div>${esc(m.body)}</div>
+                </div>
+              `}
             </div>
-          </div>
-        `;
-      }).join('')}
-    </div>
-    <div class="chat-input-bar">
-      <input id="chatDraft" class="input" placeholder="Write a message..." />
-      <button id="sendMsgBtn" class="send-btn">➤</button>
-    </div>
+          `;
+        }).join('')}
+      </div>
+      ${state.showStickers ? `
+        <div style="background:#fff;border-top:1px solid var(--border);padding:10px 12px">
+          <div class="chips">${STICKERS.map(st => `<span class="chip" data-sticker="${st}" style="font-size:22px;padding:4px 10px">${st}</span>`).join('')}</div>
+        </div>
+      ` : ''}
+      <div class="chat-input-bar">
+        <button id="stickerToggleBtn" class="btn-ghost" style="font-size:20px;padding:6px">😊</button>
+        <input id="chatDraft" class="input" placeholder="${esc(s.msgHint)}" />
+        <button id="sendMsgBtn" class="send-btn">➤</button>
+      </div>
+    `}
   `;
 }
 
@@ -671,11 +736,6 @@ function bindChat() {
   const box = document.getElementById('chatMessages');
   if (box) box.scrollTop = box.scrollHeight;
 
-  document.querySelector('[data-chat-general]').onclick = async () => {
-    state.chatChannel = { type: 'general', groupId: null, recipientId: null, recipientName: '', isFromSanta: false };
-    await loadMessages();
-    render();
-  };
   document.querySelectorAll('[data-chat-group]').forEach(el => {
     el.onclick = async () => {
       state.chatChannel = { type: 'group', groupId: el.getAttribute('data-chat-group'), recipientId: null, recipientName: '', isFromSanta: false };
@@ -684,38 +744,58 @@ function bindChat() {
     };
   });
 
+  if (state.chatChannel.type === 'none') return;
+
+  document.getElementById('stickerToggleBtn').onclick = () => {
+    state.showStickers = !state.showStickers;
+    render();
+  };
+
+  document.querySelectorAll('[data-sticker]').forEach(el => {
+    el.onclick = async () => {
+      const st = el.getAttribute('data-sticker');
+      state.showStickers = false;
+      await sendChatBody(`[sticker:${st}]`);
+    };
+  });
+
   const send = async () => {
     const input = document.getElementById('chatDraft');
     const body = input.value.trim();
     if (!body) return;
     input.value = '';
-    const ch = state.chatChannel;
-    await supabase.from('messages').insert({
-      channel_type: ch.type,
-      group_id: ch.type === 'group' ? ch.groupId : null,
-      sender_id: state.user.id,
-      recipient_id: ch.type === 'anon' ? ch.recipientId : null,
-      is_from_santa: ch.type === 'anon' ? ch.isFromSanta : false,
-      body
-    });
+    await sendChatBody(body);
   };
   document.getElementById('sendMsgBtn').onclick = send;
   document.getElementById('chatDraft').onkeydown = (e) => { if (e.key === 'Enter') send(); };
 }
 
+async function sendChatBody(body) {
+  const ch = state.chatChannel;
+  await supabase.from('messages').insert({
+    channel_type: ch.type,
+    group_id: ch.type === 'group' ? ch.groupId : null,
+    sender_id: state.user.id,
+    recipient_id: ch.type === 'anon' ? ch.recipientId : null,
+    is_from_santa: ch.type === 'anon' ? ch.isFromSanta : false,
+    body
+  });
+}
+
 function renderBottomNav() {
+  const s = t();
   const items = [
-    ['groups', '👥', 'Groups'],
-    ['chat', '💬', 'Chat'],
-    ['match', '🎁', 'My Match'],
-    ['profile', '👤', 'Profile']
+    ['groups', '👥', s.navGroups],
+    ['chat', '💬', s.navChat],
+    ['match', '🎁', s.navMatch],
+    ['profile', '👤', s.navProf]
   ];
   return `
     <nav class="bottom-nav">
       ${items.map(([id, icon, label]) => `
         <button class="nav-item ${state.tab === id && !state.viewingGroupDetail ? 'active' : ''}" data-nav="${id}">
           <span style="font-size:18px">${icon}</span>
-          <span>${label}</span>
+          <span>${esc(label)}</span>
         </button>
       `).join('')}
     </nav>
