@@ -12,6 +12,7 @@ import com.secretsanta.app.data.repository.SecretSantaRepository
 import com.secretsanta.app.ui.i18n.AppLanguage
 import com.secretsanta.app.ui.i18n.LanguagePrefs
 import com.secretsanta.app.ui.screens.ChatChannel
+import io.github.jan.supabase.auth.status.SessionStatus
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +22,7 @@ import kotlinx.coroutines.launch
 
 data class AppUiState(
     val language: AppLanguage = AppLanguage.EN,
+    val isRestoringSession: Boolean = true,
     val isSignedIn: Boolean = false,
     val isOnboarding: Boolean = false,
     val isLoading: Boolean = false,
@@ -48,14 +50,28 @@ class MainViewModel(
     private var chatJob: Job? = null
 
     init {
-        runCatching {
-            repo.currentUserId()
-        }.onSuccess { uid ->
-            if (uid != null) {
-                loadInitialData(uid)
+        viewModelScope.launch {
+            repo.sessionStatusFlow().collect { status ->
+                when (status) {
+                    is SessionStatus.Initializing -> {
+                        _uiState.update { it.copy(isRestoringSession = true) }
+                    }
+                    is SessionStatus.Authenticated -> {
+                        val uid = status.session.user?.id ?: repo.currentUserId()
+                        if (uid != null && !_uiState.value.isSignedIn) {
+                            loadInitialData(uid)
+                        } else {
+                            _uiState.update { it.copy(isRestoringSession = false) }
+                        }
+                    }
+                    is SessionStatus.NotAuthenticated -> {
+                        _uiState.update { it.copy(isRestoringSession = false) }
+                    }
+                    else -> {
+                        _uiState.update { it.copy(isRestoringSession = false) }
+                    }
+                }
             }
-        }.onFailure { e ->
-            _uiState.update { it.copy(errorMessage = friendlyError(e)) }
         }
     }
 
@@ -100,6 +116,7 @@ class MainViewModel(
                 repo.upsertProfile(newProfile)
                 _uiState.update {
                     it.copy(
+                        isRestoringSession = false,
                         isLoading = false,
                         isSignedIn = true,
                         isOnboarding = true,
@@ -137,6 +154,7 @@ class MainViewModel(
 
                 _uiState.update {
                     it.copy(
+                        isRestoringSession = false,
                         isLoading = false,
                         isSignedIn = true,
                         isOnboarding = profile.firstName.isBlank(),
@@ -281,6 +299,21 @@ class MainViewModel(
                 repo.removeExclusion(exclusionId)
                 val exclusions = repo.getExclusions(groupId)
                 _uiState.update { it.copy(groupExclusions = exclusions) }
+            }
+        }
+    }
+
+    fun removeMemberFromGroup(groupId: String, userId: String) {
+        viewModelScope.launch {
+            runCatching {
+                repo.removeGroupMember(groupId, userId)
+                val members = repo.getGroupMembers(groupId)
+                val exclusions = repo.getExclusions(groupId)
+                _uiState.update {
+                    it.copy(groupMembers = members, groupExclusions = exclusions)
+                }
+            }.onFailure { e ->
+                _uiState.update { it.copy(errorMessage = friendlyError(e)) }
             }
         }
     }

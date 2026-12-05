@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,11 +16,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.GroupAdd
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
@@ -53,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import com.secretsanta.app.data.model.Exclusion
 import com.secretsanta.app.data.model.SantaGroup
 import com.secretsanta.app.data.model.UserProfile
+import com.secretsanta.app.ui.components.ReadOnlyTagChip
 import com.secretsanta.app.ui.components.UserAvatar
 import com.secretsanta.app.ui.i18n.AppStrings
 import com.secretsanta.app.ui.theme.BackgroundOffWhite
@@ -259,7 +265,7 @@ fun GroupsScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun GroupDetailScreen(
     group: SantaGroup,
@@ -272,11 +278,13 @@ fun GroupDetailScreen(
     onOpenMatch: () -> Unit,
     onAddExclusion: (userA: String, userB: String) -> Unit,
     onRemoveExclusion: (exclusionId: String) -> Unit,
+    onRemoveMember: (userId: String) -> Unit,
     onPerformDraw: () -> Unit
 ) {
     val clipboard = LocalClipboardManager.current
     val isCreator = group.createdBy == currentUserId
     var showExclusionDialog by remember { mutableStateOf(false) }
+    var viewingMember by remember { mutableStateOf<UserProfile?>(null) }
 
     Scaffold(
         containerColor = BackgroundOffWhite,
@@ -391,21 +399,38 @@ fun GroupDetailScreen(
                     shape = RoundedCornerShape(14.dp),
                     color = SurfaceWhite,
                     border = BorderStroke(1.dp, BorderLight),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { viewingMember = member }
                 ) {
                     Row(
                         modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        UserAvatar(name = member.fullName, avatarUrl = member.avatarUrl, size = 40.dp)
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text(member.fullName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                            if (member.interests.isNotEmpty()) {
-                                Text(
-                                    member.interests.take(3).joinToString(" • "),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = TextSecondary
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            UserAvatar(name = member.fullName, avatarUrl = member.avatarUrl, size = 40.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text(member.fullName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                                if (member.interests.isNotEmpty()) {
+                                    Text(
+                                        member.interests.take(3).joinToString(" • "),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = TextSecondary
+                                    )
+                                }
+                            }
+                        }
+                        if (isCreator && !group.isDrawn && member.id != currentUserId) {
+                            IconButton(onClick = { onRemoveMember(member.id) }) {
+                                Icon(
+                                    Icons.Outlined.DeleteOutline,
+                                    contentDescription = "Remove member",
+                                    tint = SantaRed
                                 )
                             }
                         }
@@ -413,6 +438,55 @@ fun GroupDetailScreen(
                 }
             }
         }
+    }
+
+    viewingMember?.let { member ->
+        AlertDialog(
+            onDismissRequest = { viewingMember = null },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    UserAvatar(name = member.fullName, avatarUrl = member.avatarUrl, size = 44.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Text(member.fullName)
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (member.interests.isNotEmpty()) {
+                        Text("Interests", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            member.interests.forEach { ReadOnlyTagChip(label = it) }
+                        }
+                    } else {
+                        Text("No interests selected yet.", style = MaterialTheme.typography.bodyMedium)
+                    }
+                    if (member.dislikes.isNotEmpty()) {
+                        Text("Allergies / Avoid", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            member.dislikes.forEach { ReadOnlyTagChip(label = it, isWarning = true) }
+                        }
+                    }
+                    if (member.shirtSize.isNotBlank()) {
+                        Text("Size: ${member.shirtSize}", style = MaterialTheme.typography.bodyMedium)
+                    }
+                    if (member.wishlist.isNotBlank()) {
+                        Text("Wishlist: ${member.wishlist}", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { viewingMember = null }) { Text("Close") }
+            }
+        )
     }
 
     if (showExclusionDialog && members.size >= 2) {

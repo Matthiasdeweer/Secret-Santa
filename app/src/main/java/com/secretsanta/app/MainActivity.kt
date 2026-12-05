@@ -5,7 +5,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CardGiftcard
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
@@ -25,6 +27,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -64,6 +67,12 @@ private fun SecretSantaRoot(vm: MainViewModel = viewModel()) {
     var viewingGroupDetail by remember { mutableStateOf(false) }
 
     when {
+        state.isRestoringSession -> {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = SantaRed)
+            }
+        }
+
         !state.isSignedIn -> {
             AuthScreen(
                 language = state.language,
@@ -109,6 +118,7 @@ private fun SecretSantaRoot(vm: MainViewModel = viewModel()) {
                 },
                 onAddExclusion = vm::addExclusion,
                 onRemoveExclusion = vm::removeExclusion,
+                onRemoveMember = { userId -> vm.removeMemberFromGroup(grp.id, userId) },
                 onPerformDraw = { vm.performDraw(grp.id) }
             )
         }

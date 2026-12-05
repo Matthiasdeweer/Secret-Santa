@@ -317,7 +317,42 @@ create policy "Users can update their own avatar"
         and (storage.foldername(name))[1] = auth.uid()::text
     );
 
--- 9. EXPLICIT SCHEMA & TABLE GRANTS (fixes "permission denied for table profiles")
+-- 9. RPC: Creator can remove a member before the draw
+create or replace function public.remove_group_member(p_group_id uuid, p_user_id uuid)
+returns void
+language plpgsql
+security definer
+as $$
+declare
+    v_creator uuid;
+    v_is_drawn boolean;
+begin
+    select created_by, is_drawn into v_creator, v_is_drawn
+    from public.groups
+    where id = p_group_id;
+
+    if v_creator is null then
+        raise exception 'Group not found';
+    end if;
+    if v_creator <> auth.uid() then
+        raise exception 'Only the group creator can remove members';
+    end if;
+    if v_is_drawn then
+        raise exception 'Cannot remove members after the draw';
+    end if;
+    if p_user_id = v_creator then
+        raise exception 'Creator cannot remove themselves';
+    end if;
+
+    delete from public.group_members
+    where group_id = p_group_id and user_id = p_user_id;
+
+    delete from public.exclusions
+    where group_id = p_group_id and (user_a = p_user_id or user_b = p_user_id);
+end;
+$$;
+
+-- 10. EXPLICIT SCHEMA & TABLE GRANTS (fixes "permission denied for table profiles")
 grant usage on schema public to anon, authenticated, service_role;
 grant all on all tables in schema public to authenticated, service_role;
 grant all on all sequences in schema public to authenticated, service_role;

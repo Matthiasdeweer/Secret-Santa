@@ -135,6 +135,15 @@ fun ProfileQuestionnaireScreen(
                                 )
                             }
                         }
+                        if (onSignOut != null) {
+                            OutlinedButton(
+                                onClick = onSignOut,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(strings.signOutBtn, color = SantaRed)
+                            }
+                        }
                     }
                 }
             }

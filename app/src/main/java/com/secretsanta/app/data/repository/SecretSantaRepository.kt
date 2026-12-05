@@ -9,6 +9,7 @@ import com.secretsanta.app.data.model.UserProfile
 import com.secretsanta.app.data.remote.SupabaseClientProvider
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
@@ -26,6 +27,8 @@ class SecretSantaRepository {
     private val client = SupabaseClientProvider.client
 
     fun currentUserId(): String? = client.auth.currentUserOrNull()?.id
+
+    fun sessionStatusFlow(): Flow<SessionStatus> = client.auth.sessionStatus
 
     /**
      * Converts any UTF-8 username (Latin, Cyrillic, Turkish, Spanish, French)
@@ -152,6 +155,16 @@ class SecretSantaRepository {
         client.postgrest.rpc(
             function = "perform_secret_santa_draw",
             parameters = buildJsonObject { put("p_group_id", groupId) }
+        )
+    }
+
+    suspend fun removeGroupMember(groupId: String, userId: String) {
+        client.postgrest.rpc(
+            function = "remove_group_member",
+            parameters = buildJsonObject {
+                put("p_group_id", groupId)
+                put("p_user_id", userId)
+            }
         )
     }
 
