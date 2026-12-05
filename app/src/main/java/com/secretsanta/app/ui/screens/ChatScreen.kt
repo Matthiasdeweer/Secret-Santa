@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import com.secretsanta.app.data.model.ChatMessage
 import com.secretsanta.app.data.model.SantaGroup
 import com.secretsanta.app.data.model.UserProfile
+import com.secretsanta.app.ui.components.PeekingBlackCat
 import com.secretsanta.app.ui.components.SelectablePillChip
 import com.secretsanta.app.ui.components.UserAvatar
 import com.secretsanta.app.ui.i18n.AppStrings
@@ -75,8 +77,10 @@ fun ChatScreen(
     activeChannel: ChatChannel,
     messages: List<ChatMessage>,
     anonSantaSenderId: String? = null,
+    typingUserName: String? = null,
     onSelectChannel: (ChatChannel) -> Unit,
-    onSendMessage: (String) -> Unit
+    onSendMessage: (String) -> Unit,
+    onTyping: () -> Unit = {}
 ) {
     var draft by remember { mutableStateOf("") }
     var showStickers by remember { mutableStateOf(false) }
@@ -238,6 +242,25 @@ fun ChatScreen(
             }
         }
 
+        // Peeking Black Cat typing indicator (like Snapchat Bitmoji)
+        if (!typingUserName.isNullOrBlank()) {
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+            ) {
+                PeekingBlackCat(modifier = Modifier.size(width = 48.dp, height = 38.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "$typingUserName...",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextSecondary,
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
+            }
+        }
+
         // Sticker tray
         if (showStickers) {
             Surface(
@@ -296,7 +319,10 @@ fun ChatScreen(
                 }
                 OutlinedTextField(
                     value = draft,
-                    onValueChange = { draft = it },
+                    onValueChange = {
+                        draft = it
+                        if (it.isNotBlank()) onTyping()
+                    },
                     placeholder = { Text(strings.messageHint) },
                     maxLines = 3,
                     shape = RoundedCornerShape(24.dp),

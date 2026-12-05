@@ -14,17 +14,31 @@ import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.realtime.PostgresAction
+import io.github.jan.supabase.realtime.RealtimeChannel
+import io.github.jan.supabase.realtime.broadcast
+import io.github.jan.supabase.realtime.broadcastFlow
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.postgresChangeFlow
 import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.util.UUID
 
+@Serializable
+data class TypingEvent(
+    val channelKey: String,
+    val senderId: String,
+    val senderName: String
+)
+
 class SecretSantaRepository {
     private val client = SupabaseClientProvider.client
+    private val json = Json { ignoreUnknownKeys = true }
+    private var realtimeChannel: RealtimeChannel? = null
 
     fun currentUserId(): String? = client.auth.currentUserOrNull()?.id
 
@@ -228,16 +242,29 @@ class SecretSantaRepository {
         )
     }
 
+    suspend fun ensureRealtimeChannel(channelName: String): RealtimeChannel {
+        realtimeChannel?.let { return it }
+        val ch = client.channel(channelName)
+        realtimeChannel = ch
+        return ch
+    }
+
     suspend fun observeNewMessages(channelName: String): Flow<ChatMessage> {
-        val channel = client.channel(channelName)
+        val channel = ensureRealtimeChannel(channelName)
         val flow = channel.postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
             table = "messages"
         }.map { action ->
-            kotlinx.serialization.json.Json {
-                ignoreUnknownKeys = true
-            }.decodeFromString(ChatMessage.serializer(), action.record.toString())
+            json.decodeFromString(ChatMessage.serializer(), action.record.toString())
         }
         channel.subscribe()
         return flow
+    }
+
+    fun observeTypingEvents(): Flow<TypingEvent>? {
+        return realtimeChannel?.broadcastFlow<TypingEvent>(event = "typing")
+    }
+
+    suspend fun sendTyping(event: TypingEvent) {
+        realtimeChannel?.broadcast(event = "typing", message = event)
     }
 }

@@ -1,8 +1,12 @@
 package com.secretsanta.app.ui
 
+import android.Manifest
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -59,7 +63,15 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun SecretSantaRoot(vm: MainViewModel = viewModel()) {
     val context = LocalContext.current
-    LaunchedEffect(Unit) { vm.initLanguage(context) }
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) {}
+    LaunchedEffect(Unit) {
+        vm.initLanguage(context)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     val state by vm.uiState.collectAsState()
     val strings = remember(state.language) { stringsFor(state.language) }
@@ -192,8 +204,10 @@ private fun SecretSantaRoot(vm: MainViewModel = viewModel()) {
                             activeChannel = state.activeChatChannel,
                             messages = state.messages,
                             anonSantaSenderId = state.anonSantaSenderId,
+                            typingUserName = state.typingUserName,
                             onSelectChannel = vm::selectChatChannel,
-                            onSendMessage = vm::sendMessage
+                            onSendMessage = vm::sendMessage,
+                            onTyping = vm::notifyTyping
                         )
 
                         2 -> {

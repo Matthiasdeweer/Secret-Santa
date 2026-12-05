@@ -9,11 +9,14 @@ import com.secretsanta.app.data.model.Exclusion
 import com.secretsanta.app.data.model.SantaGroup
 import com.secretsanta.app.data.model.UserProfile
 import com.secretsanta.app.data.repository.SecretSantaRepository
+import com.secretsanta.app.data.repository.TypingEvent
 import com.secretsanta.app.ui.i18n.AppLanguage
 import com.secretsanta.app.ui.i18n.LanguagePrefs
 import com.secretsanta.app.ui.screens.ChatChannel
+import com.secretsanta.app.util.NotificationHelper
 import io.github.jan.supabase.auth.status.SessionStatus
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,7 +40,8 @@ data class AppUiState(
     val currentAssignment: Assignment? = null,
     val activeChatChannel: ChatChannel = ChatChannel.None,
     val messages: List<ChatMessage> = emptyList(),
-    val anonSantaSenderId: String? = null
+    val anonSantaSenderId: String? = null,
+    val typingUserName: String? = null
 )
 
 class MainViewModel(
@@ -48,6 +52,10 @@ class MainViewModel(
     val uiState: StateFlow<AppUiState> = _uiState.asStateFlow()
 
     private var chatJob: Job? = null
+    private var typingJob: Job? = null
+    private var typingClearJob: Job? = null
+    private var lastTypingSentMs = 0L
+    private var appContext: Context? = null
 
     init {
         viewModelScope.launch {
@@ -76,6 +84,7 @@ class MainViewModel(
     }
 
     fun initLanguage(context: Context) {
+        appContext = context.applicationContext
         val saved = LanguagePrefs.load(context)
         _uiState.update { it.copy(language = saved) }
     }
@@ -427,15 +436,48 @@ class MainViewModel(
         }
     }
 
+    private fun currentChannelKey(ch: ChatChannel): String = when (ch) {
+        is ChatChannel.None -> ""
+        is ChatChannel.Group -> "group:${ch.group.id}"
+        is ChatChannel.AnonSanta -> "anon"
+    }
+
+    fun notifyTyping() {
+        val now = System.currentTimeMillis()
+        if (now - lastTypingSentMs < 1500L) return
+        val st = _uiState.value
+        val key = currentChannelKey(st.activeChatChannel)
+        if (key.isBlank() || st.currentUserId.isBlank()) return
+        lastTypingSentMs = now
+        val name = if (st.activeChatChannel is ChatChannel.AnonSanta && st.activeChatChannel.isFromSanta) {
+            "Secret Santa"
+        } else {
+            st.currentProfile.firstName.ifBlank { st.currentProfile.fullName }
+        }
+        viewModelScope.launch {
+            runCatching {
+                repo.sendTyping(TypingEvent(channelKey = key, senderId = st.currentUserId, senderName = name))
+            }
+        }
+    }
+
     private fun observeRealtimeMessages() {
         chatJob?.cancel()
+        typingJob?.cancel()
         chatJob = viewModelScope.launch {
             runCatching {
-                val current = _uiState.value
                 repo.observeNewMessages("public-messages").collect { msg ->
                     val st = _uiState.value
                     if (msg.channelType == "anon" && msg.recipientId == st.currentUserId && msg.isFromSanta) {
                         _uiState.update { it.copy(anonSantaSenderId = msg.senderId) }
+                    }
+                    if (msg.senderId != st.currentUserId) {
+                        val title = if (msg.channelType == "anon" && msg.isFromSanta) {
+                            "Your Secret Santa"
+                        } else {
+                            st.profilesById[msg.senderId]?.fullName ?: "Secret Santa"
+                        }
+                        appContext?.let { NotificationHelper.showChatNotification(it, title, msg.body) }
                     }
                     val matchesActive = when (val ch = st.activeChatChannel) {
                         is ChatChannel.None -> false
@@ -445,7 +487,23 @@ class MainViewModel(
                                 (msg.senderId == ch.recipientId && msg.recipientId == st.currentUserId))
                     }
                     if (matchesActive) {
-                        _uiState.update { it.copy(messages = it.messages + msg) }
+                        _uiState.update { it.copy(messages = it.messages + msg, typingUserName = null) }
+                    }
+                }
+            }
+        }
+        typingJob = viewModelScope.launch {
+            runCatching {
+                repo.ensureRealtimeChannel("public-messages")
+                repo.observeTypingEvents()?.collect { ev ->
+                    val st = _uiState.value
+                    if (ev.senderId != st.currentUserId && ev.channelKey == currentChannelKey(st.activeChatChannel)) {
+                        _uiState.update { it.copy(typingUserName = ev.senderName) }
+                        typingClearJob?.cancel()
+                        typingClearJob = viewModelScope.launch {
+                            delay(3000L)
+                            _uiState.update { it.copy(typingUserName = null) }
+                        }
                     }
                 }
             }
