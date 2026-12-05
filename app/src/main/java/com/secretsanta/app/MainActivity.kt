@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CardGiftcard
@@ -94,6 +95,7 @@ private fun SecretSantaRoot(vm: MainViewModel = viewModel()) {
                 currentUserId = state.currentUserId,
                 members = state.groupMembers,
                 exclusions = state.groupExclusions,
+                errorMessage = state.errorMessage,
                 onBack = { viewingGroupDetail = false },
                 onOpenGroupChat = {
                     viewingGroupDetail = false
@@ -137,7 +139,10 @@ private fun SecretSantaRoot(vm: MainViewModel = viewModel()) {
                         )
                         NavigationBarItem(
                             selected = selectedTab == 2,
-                            onClick = { selectedTab = 2 },
+                            onClick = {
+                                selectedTab = 2
+                                vm.ensureMatchLoaded()
+                            },
                             icon = { Icon(Icons.Outlined.CardGiftcard, contentDescription = strings.navMatch) },
                             label = { Text(strings.navMatch) },
                             colors = navColors
@@ -152,7 +157,11 @@ private fun SecretSantaRoot(vm: MainViewModel = viewModel()) {
                     }
                 }
             ) { padding ->
-                Box(modifier = Modifier.padding(padding)) {
+                Box(
+                    modifier = Modifier
+                        .padding(padding)
+                        .consumeWindowInsets(padding)
+                ) {
                     when (selectedTab) {
                         0 -> GroupsScreen(
                             strings = strings,
@@ -172,6 +181,7 @@ private fun SecretSantaRoot(vm: MainViewModel = viewModel()) {
                             profilesById = state.profilesById,
                             activeChannel = state.activeChatChannel,
                             messages = state.messages,
+                            anonSantaSenderId = state.anonSantaSenderId,
                             onSelectChannel = vm::selectChatChannel,
                             onSendMessage = vm::sendMessage
                         )

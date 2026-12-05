@@ -34,7 +34,8 @@ data class AppUiState(
     val groupExclusions: List<Exclusion> = emptyList(),
     val currentAssignment: Assignment? = null,
     val activeChatChannel: ChatChannel = ChatChannel.None,
-    val messages: List<ChatMessage> = emptyList()
+    val messages: List<ChatMessage> = emptyList(),
+    val anonSantaSenderId: String? = null
 )
 
 class MainViewModel(
@@ -130,6 +131,9 @@ class MainViewModel(
                 val firstDrawn = groups.firstOrNull { it.isDrawn }
                 val assignment = firstDrawn?.let { repo.getMyAssignment(it.id) }
                 val defaultChat = groups.firstOrNull()?.let { ChatChannel.Group(it) } ?: ChatChannel.None
+                val incomingSantaId = repo.getMessages("anon")
+                    .firstOrNull { it.recipientId == uid && it.isFromSanta }
+                    ?.senderId
 
                 _uiState.update {
                     it.copy(
@@ -142,7 +146,8 @@ class MainViewModel(
                         groups = groups,
                         selectedGroup = firstDrawn,
                         currentAssignment = assignment,
-                        activeChatChannel = defaultChat
+                        activeChatChannel = defaultChat,
+                        anonSantaSenderId = incomingSantaId
                     )
                 }
                 if (defaultChat !is ChatChannel.None) {
@@ -300,10 +305,37 @@ class MainViewModel(
         }
     }
 
+    fun ensureMatchLoaded() {
+        viewModelScope.launch {
+            runCatching {
+                val allProfiles = repo.getAllProfiles().associateBy { it.id }
+                val groups = repo.getMyGroups()
+                val drawn = groups.filter { it.isDrawn }
+                val target = _uiState.value.selectedGroup?.takeIf { it.isDrawn } ?: drawn.firstOrNull()
+                val assignment = target?.let { repo.getMyAssignment(it.id) }
+                _uiState.update {
+                    it.copy(
+                        profilesById = allProfiles,
+                        groups = groups,
+                        selectedGroup = target,
+                        currentAssignment = assignment
+                    )
+                }
+            }
+        }
+    }
+
     fun selectMatchGroup(group: SantaGroup) {
         viewModelScope.launch {
+            val allProfiles = repo.getAllProfiles().associateBy { it.id }
             val assignment = repo.getMyAssignment(group.id)
-            _uiState.update { it.copy(selectedGroup = group, currentAssignment = assignment) }
+            _uiState.update {
+                it.copy(
+                    profilesById = allProfiles,
+                    selectedGroup = group,
+                    currentAssignment = assignment
+                )
+            }
         }
     }
 
@@ -366,14 +398,18 @@ class MainViewModel(
         chatJob?.cancel()
         chatJob = viewModelScope.launch {
             runCatching {
+                val current = _uiState.value
                 repo.observeNewMessages("public-messages").collect { msg ->
-                    val current = _uiState.value
-                    val matchesActive = when (val ch = current.activeChatChannel) {
+                    val st = _uiState.value
+                    if (msg.channelType == "anon" && msg.recipientId == st.currentUserId && msg.isFromSanta) {
+                        _uiState.update { it.copy(anonSantaSenderId = msg.senderId) }
+                    }
+                    val matchesActive = when (val ch = st.activeChatChannel) {
                         is ChatChannel.None -> false
                         is ChatChannel.Group -> msg.channelType == "group" && msg.groupId == ch.group.id
                         is ChatChannel.AnonSanta -> msg.channelType == "anon" &&
-                            ((msg.senderId == current.currentUserId && msg.recipientId == ch.recipientId) ||
-                                (msg.senderId == ch.recipientId && msg.recipientId == current.currentUserId))
+                            ((msg.senderId == st.currentUserId && msg.recipientId == ch.recipientId) ||
+                                (msg.senderId == ch.recipientId && msg.recipientId == st.currentUserId))
                     }
                     if (matchesActive) {
                         _uiState.update { it.copy(messages = it.messages + msg) }

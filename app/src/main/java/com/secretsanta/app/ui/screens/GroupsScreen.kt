@@ -266,6 +266,7 @@ fun GroupDetailScreen(
     currentUserId: String,
     members: List<UserProfile>,
     exclusions: List<Exclusion>,
+    errorMessage: String? = null,
     onBack: () -> Unit,
     onOpenGroupChat: () -> Unit,
     onOpenMatch: () -> Unit,
@@ -369,6 +370,13 @@ fun GroupDetailScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("Manage Exclusions (${exclusions.size})")
+                        }
+                        if (!errorMessage.isNullOrBlank()) {
+                            Text(
+                                text = errorMessage,
+                                color = SantaRedDark,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
                         }
                     }
                 }

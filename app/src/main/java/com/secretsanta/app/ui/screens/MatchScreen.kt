@@ -100,7 +100,24 @@ fun MatchScreen(
             }
         }
 
-        if (receiverProfile != null && assignment != null) {
+        if (receiverProfile == null || assignment == null) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = SurfaceWhite,
+                border = BorderStroke(1.dp, BorderLight),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Loading match...",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary,
+                    modifier = Modifier.padding(24.dp)
+                )
+            }
+            return
+        }
+
+        if (true) {
             // Clean Red Reveal Card (inspired by reference template, zero clutter)
             Surface(
                 shape = RoundedCornerShape(20.dp),

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -73,6 +74,7 @@ fun ChatScreen(
     profilesById: Map<String, UserProfile>,
     activeChannel: ChatChannel,
     messages: List<ChatMessage>,
+    anonSantaSenderId: String? = null,
     onSelectChannel: (ChatChannel) -> Unit,
     onSendMessage: (String) -> Unit
 ) {
@@ -86,7 +88,11 @@ fun ChatScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding()
+    ) {
         // Channel selector header (only Party groups & Anon Santa Q&A — no General chat)
         Surface(
             color = SurfaceWhite,
@@ -109,9 +115,24 @@ fun ChatScreen(
                             onClick = { onSelectChannel(ChatChannel.Group(group)) }
                         )
                     }
-                    if (activeChannel is ChatChannel.AnonSanta) {
+                    if (anonSantaSenderId != null) {
                         SelectablePillChip(
-                            label = "Anon: ${activeChannel.recipientName}",
+                            label = strings.yourSecretSanta,
+                            selected = (activeChannel as? ChatChannel.AnonSanta)?.isFromSanta == false,
+                            onClick = {
+                                onSelectChannel(
+                                    ChatChannel.AnonSanta(
+                                        recipientId = anonSantaSenderId,
+                                        recipientName = strings.yourSecretSanta,
+                                        isFromSanta = false
+                                    )
+                                )
+                            }
+                        )
+                    }
+                    if (activeChannel is ChatChannel.AnonSanta && activeChannel.isFromSanta) {
+                        SelectablePillChip(
+                            label = "Anon → ${activeChannel.recipientName}",
                             selected = true,
                             onClick = {}
                         )
