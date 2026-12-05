@@ -357,6 +357,30 @@ begin
 end;
 $$;
 
+-- 9c. RPC: Creator can delete their group
+create or replace function public.delete_group(p_group_id uuid)
+returns void
+language plpgsql
+security definer
+as $$
+declare
+    v_creator uuid;
+begin
+    select created_by into v_creator
+    from public.groups
+    where id = p_group_id;
+
+    if v_creator is null then
+        raise exception 'Group not found';
+    end if;
+    if v_creator <> auth.uid() then
+        raise exception 'Only the group creator can delete this group';
+    end if;
+
+    delete from public.groups where id = p_group_id;
+end;
+$$;
+
 -- 9b. CUSTOM DRAWN STICKERS (shared per group)
 create table if not exists public.custom_stickers (
     id uuid primary key default gen_random_uuid(),

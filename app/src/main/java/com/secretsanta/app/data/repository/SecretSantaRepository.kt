@@ -198,9 +198,10 @@ class SecretSantaRepository {
     }
 
     suspend fun deleteGroup(groupId: String) {
-        client.from("groups").delete {
-            filter { eq("id", groupId) }
-        }
+        client.postgrest.rpc(
+            function = "delete_group",
+            parameters = buildJsonObject { put("p_group_id", groupId) }
+        )
     }
 
     suspend fun getMyAssignment(groupId: String): Assignment? {

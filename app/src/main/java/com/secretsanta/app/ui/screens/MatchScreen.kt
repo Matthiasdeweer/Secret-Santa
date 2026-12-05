@@ -129,6 +129,20 @@ fun MatchScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    if (!selectedGroup?.name.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = Color.White.copy(alpha = 0.2f)
+                        ) {
+                            Text(
+                                text = selectedGroup!!.name,
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.labelMedium,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
                     Text(
                         text = strings.youAreSantaFor,
                         color = Color.White.copy(alpha = 0.85f),
@@ -144,9 +158,13 @@ fun MatchScreen(
                         color = Color.White,
                         style = MaterialTheme.typography.headlineMedium
                     )
-                    if (!selectedGroup?.budget.isNullOrBlank()) {
+                    val meta = listOfNotNull(
+                        selectedGroup?.budget?.takeIf { it.isNotBlank() }?.let { "Budget: $it" },
+                        selectedGroup?.exchangeDate?.takeIf { it.isNotBlank() }
+                    ).joinToString(" • ")
+                    if (meta.isNotBlank()) {
                         Text(
-                            text = "Budget: ${selectedGroup?.budget}",
+                            text = meta,
                             color = Color.White.copy(alpha = 0.9f),
                             style = MaterialTheme.typography.labelMedium
                         )

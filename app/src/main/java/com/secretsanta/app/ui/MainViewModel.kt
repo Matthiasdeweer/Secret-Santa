@@ -381,12 +381,14 @@ class MainViewModel(
                 repo.deleteGroup(groupId)
                 val groups = repo.getMyGroups()
                 val nextChat = groups.firstOrNull()?.let { ChatChannel.Group(it) } ?: ChatChannel.None
+                val firstDrawn = groups.firstOrNull { it.isDrawn }
+                val nextAssignment = firstDrawn?.let { repo.getMyAssignment(it.id) }
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         groups = groups,
-                        selectedGroup = null,
-                        currentAssignment = null,
+                        selectedGroup = firstDrawn,
+                        currentAssignment = nextAssignment,
                         activeChatChannel = nextChat
                     )
                 }
