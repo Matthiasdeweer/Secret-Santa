@@ -63,6 +63,15 @@ data class ChatMessage(
     @SerialName("created_at") val createdAt: String = ""
 )
 
+@Serializable
+data class CustomSticker(
+    val id: String = "",
+    @SerialName("group_id") val groupId: String? = null,
+    @SerialName("created_by") val createdBy: String = "",
+    @SerialName("image_url") val imageUrl: String = "",
+    @SerialName("created_at") val createdAt: String = ""
+)
+
 data class QuestionnaireCategory(
     val title: String,
     val options: List<String>

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.secretsanta.app.data.model.Assignment
 import com.secretsanta.app.data.model.ChatMessage
+import com.secretsanta.app.data.model.CustomSticker
 import com.secretsanta.app.data.model.Exclusion
 import com.secretsanta.app.data.model.SantaGroup
 import com.secretsanta.app.data.model.UserProfile
@@ -40,6 +41,7 @@ data class AppUiState(
     val currentAssignment: Assignment? = null,
     val activeChatChannel: ChatChannel = ChatChannel.None,
     val messages: List<ChatMessage> = emptyList(),
+    val customStickers: List<CustomSticker> = emptyList(),
     val anonSantaSenderId: String? = null,
     val typingUserName: String? = null
 )
@@ -94,6 +96,10 @@ class MainViewModel(
         _uiState.update { it.copy(language = lang) }
     }
 
+    fun clearError() {
+        _uiState.update { it.copy(errorMessage = null) }
+    }
+
     private fun friendlyError(e: Throwable): String {
         val msg = e.localizedMessage ?: "Something went wrong"
         return msg.substringBefore("URL:").substringBefore("Headers:").trim()
@@ -142,8 +148,10 @@ class MainViewModel(
     fun signOut() {
         viewModelScope.launch {
             chatJob?.cancel()
+            typingJob?.cancel()
+            typingClearJob?.cancel()
             repo.signOut()
-            _uiState.update { AppUiState(language = it.language) }
+            _uiState.update { AppUiState(language = it.language, isRestoringSession = false) }
         }
     }
 
@@ -274,6 +282,7 @@ class MainViewModel(
 
     fun openGroupDetail(group: SantaGroup) {
         viewModelScope.launch {
+            _uiState.update { it.copy(errorMessage = null) }
             runCatching {
                 val members = repo.getGroupMembers(group.id)
                 val exclusions = repo.getExclusions(group.id)
@@ -329,6 +338,7 @@ class MainViewModel(
 
     fun performDraw(groupId: String) {
         viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             runCatching {
                 repo.performDraw(groupId)
                 val groups = repo.getMyGroups()
@@ -336,13 +346,14 @@ class MainViewModel(
                 val assignment = repo.getMyAssignment(groupId)
                 _uiState.update {
                     it.copy(
+                        isLoading = false,
                         groups = groups,
                         selectedGroup = updatedGroup,
                         currentAssignment = assignment
                     )
                 }
             }.onFailure { e ->
-                _uiState.update { it.copy(errorMessage = friendlyError(e)) }
+                _uiState.update { it.copy(isLoading = false, errorMessage = friendlyError(e)) }
             }
         }
     }
@@ -399,9 +410,9 @@ class MainViewModel(
 
     private fun loadMessages(channel: ChatChannel) {
         viewModelScope.launch {
-            _uiState.update { it.copy(activeChatChannel = channel) }
+            _uiState.update { it.copy(activeChatChannel = channel, typingUserName = null) }
             if (channel is ChatChannel.None) {
-                _uiState.update { it.copy(messages = emptyList()) }
+                _uiState.update { it.copy(messages = emptyList(), customStickers = emptyList()) }
                 return@launch
             }
             runCatching {
@@ -413,7 +424,27 @@ class MainViewModel(
                             (it.senderId == channel.recipientId && it.recipientId == _uiState.value.currentUserId)
                     }
                 }
-                _uiState.update { it.copy(messages = list) }
+                val stickers = when (channel) {
+                    is ChatChannel.Group -> repo.getCustomStickers(channel.group.id)
+                    else -> emptyList()
+                }
+                _uiState.update { it.copy(messages = list, customStickers = stickers) }
+            }
+        }
+    }
+
+    fun createAndSendSticker(pngBytes: ByteArray) {
+        val st = _uiState.value
+        val uid = st.currentUserId
+        if (uid.isBlank()) return
+        val groupId = (st.activeChatChannel as? ChatChannel.Group)?.group?.id
+        viewModelScope.launch {
+            runCatching {
+                val saved = repo.uploadAndSaveSticker(uid, groupId, pngBytes)
+                _uiState.update { it.copy(customStickers = listOf(saved) + it.customStickers) }
+                sendMessage("[imgsticker:${saved.imageUrl}]")
+            }.onFailure { e ->
+                _uiState.update { it.copy(errorMessage = friendlyError(e)) }
             }
         }
     }
@@ -487,7 +518,14 @@ class MainViewModel(
                                 (msg.senderId == ch.recipientId && msg.recipientId == st.currentUserId))
                     }
                     if (matchesActive) {
-                        _uiState.update { it.copy(messages = it.messages + msg, typingUserName = null) }
+                        _uiState.update {
+                            val updated = if (msg.id.isNotBlank() && it.messages.any { m -> m.id == msg.id }) {
+                                it.messages
+                            } else {
+                                it.messages + msg
+                            }
+                            it.copy(messages = updated, typingUserName = null)
+                        }
                     }
                 }
             }
@@ -497,7 +535,12 @@ class MainViewModel(
                 repo.ensureRealtimeChannel("public-messages")
                 repo.observeTypingEvents()?.collect { ev ->
                     val st = _uiState.value
-                    if (ev.senderId != st.currentUserId && ev.channelKey == currentChannelKey(st.activeChatChannel)) {
+                    val matchesChannel = when (val ch = st.activeChatChannel) {
+                        is ChatChannel.Group -> ev.channelKey == "group:${ch.group.id}"
+                        is ChatChannel.AnonSanta -> ev.channelKey == "anon" && ev.senderId == ch.recipientId
+                        is ChatChannel.None -> false
+                    }
+                    if (ev.senderId != st.currentUserId && matchesChannel) {
                         _uiState.update { it.copy(typingUserName = ev.senderName) }
                         typingClearJob?.cancel()
                         typingClearJob = viewModelScope.launch {

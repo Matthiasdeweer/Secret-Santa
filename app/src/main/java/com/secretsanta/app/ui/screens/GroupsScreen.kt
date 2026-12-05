@@ -272,6 +272,7 @@ fun GroupDetailScreen(
     currentUserId: String,
     members: List<UserProfile>,
     exclusions: List<Exclusion>,
+    isLoading: Boolean = false,
     errorMessage: String? = null,
     onBack: () -> Unit,
     onOpenGroupChat: () -> Unit,
@@ -358,7 +359,7 @@ fun GroupDetailScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = onPerformDraw,
-                            enabled = members.size >= 2,
+                            enabled = !isLoading && members.size >= 2,
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = SantaRed),
                             modifier = Modifier

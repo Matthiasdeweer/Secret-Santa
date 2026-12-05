@@ -19,9 +19,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.Brush
 import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -38,15 +41,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.secretsanta.app.data.model.ChatMessage
+import com.secretsanta.app.data.model.CustomSticker
 import com.secretsanta.app.data.model.SantaGroup
 import com.secretsanta.app.data.model.UserProfile
 import com.secretsanta.app.ui.components.PeekingBlackCat
 import com.secretsanta.app.ui.components.SelectablePillChip
+import com.secretsanta.app.ui.components.StickerMakerDialog
 import com.secretsanta.app.ui.components.UserAvatar
 import com.secretsanta.app.ui.i18n.AppStrings
 import com.secretsanta.app.ui.theme.BorderLight
@@ -76,14 +84,17 @@ fun ChatScreen(
     profilesById: Map<String, UserProfile>,
     activeChannel: ChatChannel,
     messages: List<ChatMessage>,
+    customStickers: List<CustomSticker> = emptyList(),
     anonSantaSenderId: String? = null,
     typingUserName: String? = null,
     onSelectChannel: (ChatChannel) -> Unit,
     onSendMessage: (String) -> Unit,
+    onCreateSticker: (ByteArray) -> Unit = {},
     onTyping: () -> Unit = {}
 ) {
     var draft by remember { mutableStateOf("") }
     var showStickers by remember { mutableStateOf(false) }
+    var showStickerMaker by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
     LaunchedEffect(messages.size) {
@@ -186,8 +197,10 @@ fun ChatScreen(
                     isMe -> strings.youLabel
                     else -> senderProfile?.fullName ?: "Friend"
                 }
-                val isSticker = msg.body.startsWith("[sticker:") && msg.body.endsWith("]")
-                val stickerGlyph = if (isSticker) msg.body.removePrefix("[sticker:").removeSuffix("]") else ""
+                val isEmojiSticker = msg.body.startsWith("[sticker:") && msg.body.endsWith("]")
+                val stickerGlyph = if (isEmojiSticker) msg.body.removePrefix("[sticker:").removeSuffix("]") else ""
+                val isImgSticker = msg.body.startsWith("[imgsticker:") && msg.body.endsWith("]")
+                val imgStickerUrl = if (isImgSticker) msg.body.removePrefix("[imgsticker:").removeSuffix("]") else ""
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -203,7 +216,25 @@ fun ChatScreen(
                         Spacer(Modifier.width(8.dp))
                     }
 
-                    if (isSticker) {
+                    if (isImgSticker) {
+                        Column(horizontalAlignment = if (isMe) Alignment.End else Alignment.Start) {
+                            if (!isMe) {
+                                Text(
+                                    text = displayName,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = TextSecondary
+                                )
+                            }
+                            AsyncImage(
+                                model = imgStickerUrl,
+                                contentDescription = "Sticker",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .size(110.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                            )
+                        }
+                    } else if (isEmojiSticker) {
                         Column(horizontalAlignment = if (isMe) Alignment.End else Alignment.Start) {
                             if (!isMe) {
                                 Text(
@@ -268,17 +299,71 @@ fun ChatScreen(
                 border = BorderStroke(1.dp, BorderLight),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text(
-                        strings.stickersLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = TextSecondary,
-                        modifier = Modifier.padding(bottom = 8.dp)
-                    )
+                Column(
+                    modifier = Modifier
+                        .padding(12.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            strings.stickersLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextSecondary
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = SantaRed,
+                            modifier = Modifier.clickable { showStickerMaker = true }
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Brush,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    "+ Draw",
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        customStickers.forEach { cs ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = SantaBlush,
+                                modifier = Modifier.clickable {
+                                    onSendMessage("[imgsticker:${cs.imageUrl}]")
+                                    showStickers = false
+                                }
+                            ) {
+                                AsyncImage(
+                                    model = cs.imageUrl,
+                                    contentDescription = "Custom Sticker",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier
+                                        .size(52.dp)
+                                        .padding(4.dp)
+                                )
+                            }
+                        }
                         CHAT_STICKERS.forEach { sticker ->
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
@@ -346,5 +431,16 @@ fun ChatScreen(
                 }
             }
         }
+    }
+
+    if (showStickerMaker) {
+        StickerMakerDialog(
+            onDismiss = { showStickerMaker = false },
+            onSaveSticker = { pngBytes ->
+                showStickerMaker = false
+                showStickers = false
+                onCreateSticker(pngBytes)
+            }
+        )
     }
 }

@@ -116,8 +116,12 @@ private fun SecretSantaRoot(vm: MainViewModel = viewModel()) {
                 currentUserId = state.currentUserId,
                 members = state.groupMembers,
                 exclusions = state.groupExclusions,
+                isLoading = state.isLoading,
                 errorMessage = state.errorMessage,
-                onBack = { viewingGroupDetail = false },
+                onBack = {
+                    vm.clearError()
+                    viewingGroupDetail = false
+                },
                 onOpenGroupChat = {
                     viewingGroupDetail = false
                     vm.selectChatChannel(ChatChannel.Group(grp))
@@ -203,10 +207,12 @@ private fun SecretSantaRoot(vm: MainViewModel = viewModel()) {
                             profilesById = state.profilesById,
                             activeChannel = state.activeChatChannel,
                             messages = state.messages,
+                            customStickers = state.customStickers,
                             anonSantaSenderId = state.anonSantaSenderId,
                             typingUserName = state.typingUserName,
                             onSelectChannel = vm::selectChatChannel,
                             onSendMessage = vm::sendMessage,
+                            onCreateSticker = vm::createAndSendSticker,
                             onTyping = vm::notifyTyping
                         )
 

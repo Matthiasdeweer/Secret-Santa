@@ -2,6 +2,7 @@ package com.secretsanta.app.data.repository
 
 import com.secretsanta.app.data.model.Assignment
 import com.secretsanta.app.data.model.ChatMessage
+import com.secretsanta.app.data.model.CustomSticker
 import com.secretsanta.app.data.model.Exclusion
 import com.secretsanta.app.data.model.GroupMember
 import com.secretsanta.app.data.model.SantaGroup
@@ -73,7 +74,15 @@ class SecretSantaRepository {
     }
 
     suspend fun signOut() {
+        closeRealtime()
         client.auth.signOut()
+    }
+
+    suspend fun closeRealtime() {
+        runCatching {
+            realtimeChannel?.unsubscribe()
+        }
+        realtimeChannel = null
     }
 
     suspend fun getProfile(userId: String): UserProfile? {
@@ -266,5 +275,34 @@ class SecretSantaRepository {
 
     suspend fun sendTyping(event: TypingEvent) {
         realtimeChannel?.broadcast(event = "typing", message = event)
+    }
+
+    suspend fun getCustomStickers(groupId: String?): List<CustomSticker> {
+        return client.from("custom_stickers")
+            .select {
+                if (groupId != null) {
+                    filter { eq("group_id", groupId) }
+                }
+                order("created_at", Order.DESCENDING)
+            }
+            .decodeList<CustomSticker>()
+    }
+
+    suspend fun uploadAndSaveSticker(userId: String, groupId: String?, pngBytes: ByteArray): CustomSticker {
+        val path = "$userId/sticker_${System.currentTimeMillis()}.png"
+        val bucket = client.storage.from("avatars")
+        bucket.upload(path, pngBytes) {
+            upsert = true
+        }
+        val url = bucket.publicUrl(path)
+        return client.from("custom_stickers")
+            .insert(
+                CustomSticker(
+                    groupId = groupId,
+                    createdBy = userId,
+                    imageUrl = url
+                )
+            ) { select() }
+            .decodeSingle<CustomSticker>()
     }
 }

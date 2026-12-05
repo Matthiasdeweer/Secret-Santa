@@ -352,6 +352,30 @@ begin
 end;
 $$;
 
+-- 9b. CUSTOM DRAWN STICKERS (shared per group)
+create table if not exists public.custom_stickers (
+    id uuid primary key default gen_random_uuid(),
+    group_id uuid references public.groups(id) on delete cascade,
+    created_by uuid not null references public.profiles(id) on delete cascade,
+    image_url text not null,
+    created_at timestamptz not null default now()
+);
+
+alter table public.custom_stickers enable row level security;
+
+create policy "Group members can view custom stickers"
+    on public.custom_stickers for select
+    to authenticated
+    using (
+        group_id is null
+        or public.is_group_member(group_id)
+    );
+
+create policy "Authenticated users can create custom stickers"
+    on public.custom_stickers for insert
+    to authenticated
+    with check (created_by = auth.uid());
+
 -- 10. EXPLICIT SCHEMA & TABLE GRANTS (fixes "permission denied for table profiles")
 grant usage on schema public to anon, authenticated, service_role;
 grant all on all tables in schema public to authenticated, service_role;

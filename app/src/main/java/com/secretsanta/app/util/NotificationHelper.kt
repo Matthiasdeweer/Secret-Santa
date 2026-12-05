@@ -51,10 +51,12 @@ object NotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val displayBody = if (body.startsWith("[sticker:") && body.endsWith("]")) {
-            "Sent a sticker ${body.removePrefix("[sticker:").removeSuffix("]")}"
-        } else {
-            body
+        val displayBody = when {
+            body.startsWith("[sticker:") && body.endsWith("]") ->
+                "Sent a sticker ${body.removePrefix("[sticker:").removeSuffix("]")}"
+            body.startsWith("[imgsticker:") && body.endsWith("]") ->
+                "Sent a custom sticker"
+            else -> body
         }
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
