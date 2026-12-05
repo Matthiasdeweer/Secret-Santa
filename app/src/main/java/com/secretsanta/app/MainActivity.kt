@@ -210,6 +210,7 @@ private fun SecretSantaRoot(vm: MainViewModel = viewModel()) {
                             customStickers = state.customStickers,
                             anonSantaSenderId = state.anonSantaSenderId,
                             typingUserName = state.typingUserName,
+                            errorMessage = state.errorMessage,
                             onSelectChannel = vm::selectChatChannel,
                             onSendMessage = vm::sendMessage,
                             onCreateSticker = vm::createAndSendSticker,

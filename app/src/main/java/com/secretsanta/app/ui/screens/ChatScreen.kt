@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -87,6 +88,7 @@ fun ChatScreen(
     customStickers: List<CustomSticker> = emptyList(),
     anonSantaSenderId: String? = null,
     typingUserName: String? = null,
+    errorMessage: String? = null,
     onSelectChannel: (ChatChannel) -> Unit,
     onSendMessage: (String) -> Unit,
     onCreateSticker: (ByteArray) -> Unit = {},
@@ -297,7 +299,9 @@ fun ChatScreen(
             Surface(
                 color = SurfaceWhite,
                 border = BorderStroke(1.dp, BorderLight),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 220.dp)
             ) {
                 Column(
                     modifier = Modifier
@@ -383,6 +387,15 @@ fun ChatScreen(
                     }
                 }
             }
+        }
+
+        if (!errorMessage.isNullOrBlank()) {
+            Text(
+                text = errorMessage,
+                color = SantaRed,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            )
         }
 
         // Input bar

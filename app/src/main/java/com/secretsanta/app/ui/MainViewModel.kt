@@ -453,8 +453,8 @@ class MainViewModel(
         val channel = _uiState.value.activeChatChannel
         viewModelScope.launch {
             runCatching {
-                when (channel) {
-                    is ChatChannel.None -> {}
+                val inserted = when (channel) {
+                    is ChatChannel.None -> null
                     is ChatChannel.Group -> repo.sendMessage("group", body, groupId = channel.group.id)
                     is ChatChannel.AnonSanta -> repo.sendMessage(
                         channelType = "anon",
@@ -463,6 +463,18 @@ class MainViewModel(
                         isFromSanta = channel.isFromSanta
                     )
                 }
+                if (inserted != null) {
+                    _uiState.update {
+                        val updated = if (it.messages.any { m -> m.id == inserted.id }) {
+                            it.messages
+                        } else {
+                            it.messages + inserted
+                        }
+                        it.copy(messages = updated, errorMessage = null)
+                    }
+                }
+            }.onFailure { e ->
+                _uiState.update { it.copy(errorMessage = friendlyError(e)) }
             }
         }
     }

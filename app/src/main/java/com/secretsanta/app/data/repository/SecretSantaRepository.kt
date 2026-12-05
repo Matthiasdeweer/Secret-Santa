@@ -235,11 +235,11 @@ class SecretSantaRepository {
         groupId: String? = null,
         recipientId: String? = null,
         isFromSanta: Boolean = false
-    ) {
+    ): ChatMessage? {
         val uid = currentUserId() ?: error("Not signed in")
         val trimmed = body.trim()
-        if (trimmed.isEmpty()) return
-        client.from("messages").insert(
+        if (trimmed.isEmpty()) return null
+        return client.from("messages").insert(
             ChatMessage(
                 channelType = channelType,
                 groupId = groupId,
@@ -248,7 +248,7 @@ class SecretSantaRepository {
                 isFromSanta = isFromSanta,
                 body = trimmed
             )
-        )
+        ) { select() }.decodeSingle<ChatMessage>()
     }
 
     suspend fun ensureRealtimeChannel(channelName: String): RealtimeChannel {
