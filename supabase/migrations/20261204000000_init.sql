@@ -160,33 +160,7 @@ create table if not exists public.messages (
     created_at timestamptz not null default now()
 );
 
-alter table public.messages enable row level security;
-
-create policy "Read general, group, or own anon messages"
-    on public.messages for select
-    to authenticated
-    using (
-        channel_type = 'general'
-        or (
-            channel_type = 'group'
-            and public.is_group_member(group_id)
-        )
-        or (
-            channel_type = 'anon'
-            and (sender_id = auth.uid() or recipient_id = auth.uid())
-        )
-    );
-
-create policy "Insert messages as self"
-    on public.messages for insert
-    to authenticated
-    with check (
-        sender_id = auth.uid()
-        and (
-            channel_type <> 'group'
-            or public.is_group_member(group_id)
-        )
-    );
+alter table public.messages disable row level security;
 
 -- Enable Realtime for chat
 alter publication supabase_realtime add table public.messages;
