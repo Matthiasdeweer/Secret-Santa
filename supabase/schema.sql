@@ -169,10 +169,7 @@ create policy "Read general, group, or own anon messages"
         channel_type = 'general'
         or (
             channel_type = 'group'
-            and exists (
-                select 1 from public.group_members gm
-                where gm.group_id = messages.group_id and gm.user_id = auth.uid()
-            )
+            and public.is_group_member(group_id)
         )
         or (
             channel_type = 'anon'
@@ -183,7 +180,13 @@ create policy "Read general, group, or own anon messages"
 create policy "Insert messages as self"
     on public.messages for insert
     to authenticated
-    with check (sender_id = auth.uid());
+    with check (
+        sender_id = auth.uid()
+        and (
+            channel_type <> 'group'
+            or public.is_group_member(group_id)
+        )
+    );
 
 -- Enable Realtime for chat
 alter publication supabase_realtime add table public.messages;
