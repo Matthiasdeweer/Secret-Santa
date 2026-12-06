@@ -133,30 +133,43 @@ fun ChatScreen(
                             onClick = { onSelectChannel(ChatChannel.Group(group)) }
                         )
                     }
-                    groups.filter { it.isDrawn }.forEach { group ->
-                        val gifteeName = assignmentsByGroup[group.id]?.receiverId
-                            ?.let { profilesById[it]?.firstName }
-                            ?.takeIf { it.isNotBlank() } ?: "Giftee"
-                        val toGifteeLabel = "🎁 → $gifteeName (${group.name})"
-                        SelectablePillChip(
-                            label = toGifteeLabel,
-                            selected = (activeChannel as? ChatChannel.AnonThread)?.let {
-                                it.group.id == group.id && it.toGiftee
-                            } == true,
-                            onClick = {
-                                onSelectChannel(ChatChannel.AnonThread(group, toGiftee = true, label = toGifteeLabel))
-                            }
-                        )
-                        val fromSantaLabel = "🎅 ${strings.yourSecretSanta} (${group.name})"
-                        SelectablePillChip(
-                            label = fromSantaLabel,
-                            selected = (activeChannel as? ChatChannel.AnonThread)?.let {
-                                it.group.id == group.id && !it.toGiftee
-                            } == true,
-                            onClick = {
-                                onSelectChannel(ChatChannel.AnonThread(group, toGiftee = false, label = fromSantaLabel))
-                            }
-                        )
+                }
+                val drawnGroups = groups.filter { it.isDrawn }
+                if (drawnGroups.isNotEmpty()) {
+                    Text(
+                        text = "Anonymous Secret Santa",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextSecondary
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        drawnGroups.forEach { group ->
+                            val gifteeName = assignmentsByGroup[group.id]?.receiverId
+                                ?.let { profilesById[it]?.firstName }
+                                ?.takeIf { it.isNotBlank() } ?: "Giftee"
+                            val toGifteeLabel = "🎁 To: $gifteeName (${group.name})"
+                            SelectablePillChip(
+                                label = toGifteeLabel,
+                                selected = (activeChannel as? ChatChannel.AnonThread)?.let {
+                                    it.group.id == group.id && it.toGiftee
+                                } == true,
+                                onClick = {
+                                    onSelectChannel(ChatChannel.AnonThread(group, toGiftee = true, label = toGifteeLabel))
+                                }
+                            )
+                            val fromSantaLabel = "🎅 From: ${strings.yourSecretSanta} (${group.name})"
+                            SelectablePillChip(
+                                label = fromSantaLabel,
+                                selected = (activeChannel as? ChatChannel.AnonThread)?.let {
+                                    it.group.id == group.id && !it.toGiftee
+                                } == true,
+                                onClick = {
+                                    onSelectChannel(ChatChannel.AnonThread(group, toGiftee = false, label = fromSantaLabel))
+                                }
+                            )
+                        }
                     }
                 }
             }

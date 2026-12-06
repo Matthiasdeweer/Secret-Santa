@@ -475,9 +475,16 @@ class MainViewModel(
 
     private fun loadMessages(channel: ChatChannel) {
         viewModelScope.launch {
-            _uiState.update { it.copy(activeChatChannel = channel, typingUserName = null) }
+            _uiState.update {
+                it.copy(
+                    activeChatChannel = channel,
+                    messages = emptyList(),
+                    typingUserName = null,
+                    errorMessage = null
+                )
+            }
             if (channel is ChatChannel.None) {
-                _uiState.update { it.copy(messages = emptyList(), customStickers = emptyList()) }
+                _uiState.update { it.copy(customStickers = emptyList()) }
                 return@launch
             }
             runCatching {
@@ -491,6 +498,8 @@ class MainViewModel(
                     else -> emptyList()
                 }
                 _uiState.update { it.copy(messages = list, customStickers = stickers) }
+            }.onFailure { e ->
+                _uiState.update { it.copy(errorMessage = friendlyError(e)) }
             }
         }
     }

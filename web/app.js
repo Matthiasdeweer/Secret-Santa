@@ -161,17 +161,21 @@ async function loadAllData() {
 }
 
 async function loadMessages() {
+  state.messages = [];
+  state.error = '';
   const ch = state.chatChannel;
-  if (ch.type === 'none') { state.messages = []; return; }
+  if (ch.type === 'none') return;
   if (ch.type === 'anon') {
-    const { data } = await supabase.rpc('get_anon_messages', { p_group_id: ch.groupId, p_with_giftee: ch.toGiftee });
+    const { data, error } = await supabase.rpc('get_anon_messages', { p_group_id: ch.groupId, p_with_giftee: ch.toGiftee });
+    if (error) { state.error = error.message; return; }
     state.messages = data || [];
     return;
   }
-  const { data } = await supabase.from('messages').select('*')
+  const { data, error } = await supabase.from('messages').select('*')
     .eq('channel_type', 'group')
     .eq('group_id', ch.groupId)
     .order('created_at', { ascending: true });
+  if (error) { state.error = error.message; return; }
   state.messages = data || [];
 }
 
@@ -689,15 +693,21 @@ function renderChat() {
       <h1 style="margin-bottom:8px">${s.navChat}</h1>
       <div class="chips">
         ${state.groups.map(g => `<span class="chip ${ch.type === 'group' && ch.groupId === g.id ? 'selected' : ''}" data-chat-group="${esc(g.id)}">${esc(g.name)}</span>`).join('')}
-        ${drawn.map(g => {
-          const recId = state.assignmentsByGroup[g.id]?.receiver_id;
-          const recName = recId ? (state.profilesById[recId]?.first_name || 'Giftee') : 'Giftee';
-          return `
-            <span class="chip ${ch.type === 'anon' && ch.groupId === g.id && ch.toGiftee ? 'selected' : ''}" data-anon-giftee="${esc(g.id)}">🎁 → ${esc(recName)} (${esc(g.name)})</span>
-            <span class="chip ${ch.type === 'anon' && ch.groupId === g.id && !ch.toGiftee ? 'selected' : ''}" data-anon-santa="${esc(g.id)}">🎅 Santa (${esc(g.name)})</span>
-          `;
-        }).join('')}
       </div>
+      ${drawn.length ? `
+        <div class="muted" style="font-size:11px;margin:8px 0 4px">Anonymous Secret Santa</div>
+        <div class="chips">
+          ${drawn.map(g => {
+            const recId = state.assignmentsByGroup[g.id]?.receiver_id;
+            const recName = recId ? (state.profilesById[recId]?.first_name || 'Giftee') : 'Giftee';
+            return `
+              <span class="chip ${ch.type === 'anon' && ch.groupId === g.id && ch.toGiftee ? 'selected' : ''}" data-anon-giftee="${esc(g.id)}">🎁 To: ${esc(recName)} (${esc(g.name)})</span>
+              <span class="chip ${ch.type === 'anon' && ch.groupId === g.id && !ch.toGiftee ? 'selected' : ''}" data-anon-santa="${esc(g.id)}">🎅 From: Santa (${esc(g.name)})</span>
+            `;
+          }).join('')}
+        </div>
+      ` : ''}
+      ${state.error ? `<div class="error-text" style="margin-top:6px">${esc(state.error)}</div>` : ''}
     </div>
     ${ch.type === 'none' ? `
       <div class="main-content" style="display:flex;align-items:center;justify-content:center">
