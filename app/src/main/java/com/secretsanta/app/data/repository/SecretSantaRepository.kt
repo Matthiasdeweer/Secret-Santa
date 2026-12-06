@@ -227,6 +227,15 @@ class SecretSantaRepository {
             .decodeSingleOrNull<Assignment>()
     }
 
+    suspend fun getMyAssignments(): List<Assignment> {
+        val uid = currentUserId() ?: return emptyList()
+        return client.from("assignments")
+            .select {
+                filter { eq("giver_id", uid) }
+            }
+            .decodeList<Assignment>()
+    }
+
     suspend fun updateGiftStatus(groupId: String, status: String) {
         val uid = currentUserId() ?: return
         client.from("assignments").update(
@@ -251,6 +260,29 @@ class SecretSantaRepository {
                 order("created_at", Order.ASCENDING)
             }
             .decodeList<ChatMessage>()
+    }
+
+    suspend fun getAnonMessages(groupId: String, withGiftee: Boolean): List<ChatMessage> {
+        return client.postgrest.rpc(
+            function = "get_anon_messages",
+            parameters = buildJsonObject {
+                put("p_group_id", groupId)
+                put("p_with_giftee", withGiftee)
+            }
+        ).decodeList<ChatMessage>()
+    }
+
+    suspend fun sendAnonMessage(groupId: String, toGiftee: Boolean, body: String): ChatMessage? {
+        val trimmed = body.trim()
+        if (trimmed.isEmpty()) return null
+        return client.postgrest.rpc(
+            function = "send_anon_message",
+            parameters = buildJsonObject {
+                put("p_group_id", groupId)
+                put("p_to_giftee", toGiftee)
+                put("p_body", trimmed)
+            }
+        ).decodeSingle<ChatMessage>()
     }
 
     suspend fun sendMessage(

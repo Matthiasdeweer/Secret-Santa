@@ -60,13 +60,14 @@ const state = {
   selectedGroup: null,
   groupMembers: [],
   assignment: null,
+  assignmentsByGroup: {},
   tab: 'groups',
   viewingGroupDetail: false,
   isOnboarding: false,
   isSignUp: false,
   showStickers: false,
   error: '',
-  chatChannel: { type: 'none', groupId: null, recipientId: null, recipientName: '', isFromSanta: false },
+  chatChannel: { type: 'none', groupId: null, toGiftee: true },
   messages: [],
   realtimeSub: null,
   pendingAvatarBlob: null,
@@ -131,26 +132,27 @@ async function init() {
 
 async function loadAllData() {
   const uid = state.user.id;
-  const [{ data: profile }, { data: allProfiles }, { data: groups }] = await Promise.all([
+  const [{ data: profile }, { data: allProfiles }, { data: groups }, { data: allAssigns }] = await Promise.all([
     supabase.from('profiles').select('*').eq('id', uid).maybeSingle(),
     supabase.from('profiles').select('*'),
-    supabase.from('groups').select('*').order('created_at', { ascending: false })
+    supabase.from('groups').select('*').order('created_at', { ascending: false }),
+    supabase.from('assignments').select('*').eq('giver_id', uid)
   ]);
 
   state.profile = profile || { id: uid, first_name: '', last_name: '', avatar_url: '', interests: [], dislikes: [], shirt_size: '', wishlist: '' };
   state.isOnboarding = !state.profile.first_name;
   state.profilesById = Object.fromEntries((allProfiles || []).map(p => [p.id, p]));
   state.groups = groups || [];
+  state.assignmentsByGroup = Object.fromEntries((allAssigns || []).map(a => [a.group_id, a]));
 
   if (state.groups.length && state.chatChannel.type === 'none') {
-    state.chatChannel = { type: 'group', groupId: state.groups[0].id, recipientId: null, recipientName: '', isFromSanta: false };
+    state.chatChannel = { type: 'group', groupId: state.groups[0].id, toGiftee: true };
   }
 
   const firstDrawn = state.groups.find(g => g.is_drawn) || null;
   state.selectedGroup = firstDrawn;
   if (firstDrawn) {
-    const { data: assign } = await supabase.from('assignments').select('*').eq('group_id', firstDrawn.id).eq('giver_id', uid).maybeSingle();
-    state.assignment = assign || null;
+    state.assignment = state.assignmentsByGroup[firstDrawn.id] || null;
   }
 
   await loadMessages();
@@ -161,20 +163,16 @@ async function loadAllData() {
 async function loadMessages() {
   const ch = state.chatChannel;
   if (ch.type === 'none') { state.messages = []; return; }
-  let query = supabase.from('messages').select('*').eq('channel_type', ch.type).order('created_at', { ascending: true });
-  if (ch.type === 'group' && ch.groupId) {
-    query = query.eq('group_id', ch.groupId);
-  }
-  const { data } = await query;
-  let list = data || [];
   if (ch.type === 'anon') {
-    const uid = state.user.id;
-    list = list.filter(m =>
-      (m.sender_id === uid && m.recipient_id === ch.recipientId) ||
-      (m.sender_id === ch.recipientId && m.recipient_id === uid)
-    );
+    const { data } = await supabase.rpc('get_anon_messages', { p_group_id: ch.groupId, p_with_giftee: ch.toGiftee });
+    state.messages = data || [];
+    return;
   }
-  state.messages = list;
+  const { data } = await supabase.from('messages').select('*')
+    .eq('channel_type', 'group')
+    .eq('group_id', ch.groupId)
+    .order('created_at', { ascending: true });
+  state.messages = data || [];
 }
 
 function subscribeRealtime() {
@@ -185,11 +183,15 @@ function subscribeRealtime() {
       const uid = state.user?.id;
       const match =
         (ch.type === 'group' && msg.channel_type === 'group' && msg.group_id === ch.groupId) ||
-        (ch.type === 'anon' && msg.channel_type === 'anon' &&
-          ((msg.sender_id === uid && msg.recipient_id === ch.recipientId) ||
-           (msg.sender_id === ch.recipientId && msg.recipient_id === uid)));
+        (ch.type === 'anon' && msg.channel_type === 'anon' && msg.group_id === ch.groupId &&
+          ((ch.toGiftee && ((msg.is_from_santa && msg.sender_id === uid) || (!msg.is_from_santa && msg.recipient_id === uid))) ||
+           (!ch.toGiftee && ((!msg.is_from_santa && msg.sender_id === uid) || (msg.is_from_santa && msg.recipient_id === uid)))));
       if (match) {
-        state.messages.push(msg);
+        if (state.messages.some(m => m.id === msg.id)) return;
+        const safeMsg = (msg.channel_type === 'anon' && msg.is_from_santa && msg.sender_id !== uid)
+          ? { ...msg, sender_id: '00000000-0000-0000-0000-000000000000' }
+          : msg;
+        state.messages.push(safeMsg);
         render();
         const box = document.getElementById('chatMessages');
         if (box) box.scrollTop = box.scrollHeight;
@@ -668,10 +670,9 @@ function bindMatch() {
   });
   const anonBtn = document.getElementById('anonChatBtn');
   if (anonBtn && state.assignment) {
-    const rec = state.profilesById[state.assignment.receiver_id];
     anonBtn.onclick = async () => {
       state.tab = 'chat';
-      state.chatChannel = { type: 'anon', groupId: null, recipientId: rec.id, recipientName: fullName(rec), isFromSanta: true };
+      state.chatChannel = { type: 'anon', groupId: state.selectedGroup.id, toGiftee: true };
       await loadMessages();
       render();
     };
@@ -682,12 +683,20 @@ function renderChat() {
   const s = t();
   const ch = state.chatChannel;
   const uid = state.user.id;
+  const drawn = state.groups.filter(g => g.is_drawn);
   return `
     <div class="chat-header">
       <h1 style="margin-bottom:8px">${s.navChat}</h1>
       <div class="chips">
         ${state.groups.map(g => `<span class="chip ${ch.type === 'group' && ch.groupId === g.id ? 'selected' : ''}" data-chat-group="${esc(g.id)}">${esc(g.name)}</span>`).join('')}
-        ${ch.type === 'anon' ? `<span class="chip selected">Anon: ${esc(ch.recipientName)}</span>` : ''}
+        ${drawn.map(g => {
+          const recId = state.assignmentsByGroup[g.id]?.receiver_id;
+          const recName = recId ? (state.profilesById[recId]?.first_name || 'Giftee') : 'Giftee';
+          return `
+            <span class="chip ${ch.type === 'anon' && ch.groupId === g.id && ch.toGiftee ? 'selected' : ''}" data-anon-giftee="${esc(g.id)}">🎁 → ${esc(recName)} (${esc(g.name)})</span>
+            <span class="chip ${ch.type === 'anon' && ch.groupId === g.id && !ch.toGiftee ? 'selected' : ''}" data-anon-santa="${esc(g.id)}">🎅 Santa (${esc(g.name)})</span>
+          `;
+        }).join('')}
       </div>
     </div>
     ${ch.type === 'none' ? `
@@ -701,11 +710,18 @@ function renderChat() {
           const sender = state.profilesById[m.sender_id];
           const name = (m.channel_type === 'anon' && m.is_from_santa && !isMe) ? 'Your Secret Santa' : (isMe ? 'You' : fullName(sender));
           const isSticker = m.body.startsWith('[sticker:') && m.body.endsWith(']');
+          const isImgSticker = m.body.startsWith('[imgsticker:') && m.body.endsWith(']');
           const glyph = isSticker ? m.body.slice(9, -1) : '';
+          const imgUrl = isImgSticker ? m.body.slice(12, -1) : '';
           return `
             <div class="msg-row ${isMe ? 'me' : ''}">
               ${!isMe ? avatarHtml(name, (m.channel_type === 'anon' && m.is_from_santa) ? '' : sender?.avatar_url, 30) : ''}
-              ${isSticker ? `
+              ${isImgSticker ? `
+                <div>
+                  ${!isMe ? `<div class="msg-sender">${esc(name)}</div>` : ''}
+                  <img src="${esc(imgUrl)}" alt="Sticker" style="width:110px;height:110px;object-fit:contain;border-radius:12px" />
+                </div>
+              ` : isSticker ? `
                 <div>
                   ${!isMe ? `<div class="msg-sender">${esc(name)}</div>` : ''}
                   <div style="font-size:44px;line-height:1.1">${esc(glyph)}</div>
@@ -740,7 +756,21 @@ function bindChat() {
 
   document.querySelectorAll('[data-chat-group]').forEach(el => {
     el.onclick = async () => {
-      state.chatChannel = { type: 'group', groupId: el.getAttribute('data-chat-group'), recipientId: null, recipientName: '', isFromSanta: false };
+      state.chatChannel = { type: 'group', groupId: el.getAttribute('data-chat-group'), toGiftee: true };
+      await loadMessages();
+      render();
+    };
+  });
+  document.querySelectorAll('[data-anon-giftee]').forEach(el => {
+    el.onclick = async () => {
+      state.chatChannel = { type: 'anon', groupId: el.getAttribute('data-anon-giftee'), toGiftee: true };
+      await loadMessages();
+      render();
+    };
+  });
+  document.querySelectorAll('[data-anon-santa]').forEach(el => {
+    el.onclick = async () => {
+      state.chatChannel = { type: 'anon', groupId: el.getAttribute('data-anon-santa'), toGiftee: false };
       await loadMessages();
       render();
     };
@@ -774,12 +804,19 @@ function bindChat() {
 
 async function sendChatBody(body) {
   const ch = state.chatChannel;
+  if (ch.type === 'anon') {
+    const { data } = await supabase.rpc('send_anon_message', { p_group_id: ch.groupId, p_to_giftee: ch.toGiftee, p_body: body });
+    if (data && !state.messages.some(m => m.id === data.id)) {
+      state.messages.push(data);
+      render();
+    }
+    return;
+  }
   await supabase.from('messages').insert({
-    channel_type: ch.type,
-    group_id: ch.type === 'group' ? ch.groupId : null,
+    channel_type: 'group',
+    group_id: ch.groupId,
     sender_id: state.user.id,
-    recipient_id: ch.type === 'anon' ? ch.recipientId : null,
-    is_from_santa: ch.type === 'anon' ? ch.isFromSanta : false,
+    is_from_santa: false,
     body
   });
 }

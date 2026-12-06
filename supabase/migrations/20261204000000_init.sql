@@ -382,6 +382,96 @@ create policy "Authenticated users can create custom stickers"
     to authenticated
     with check (created_by = auth.uid());
 
+-- 9d. RPC: Anonymous Santa <-> Giftee messaging (keeps Santa identity 100% hidden)
+create or replace function public.send_anon_message(p_group_id uuid, p_to_giftee boolean, p_body text)
+returns public.messages
+language plpgsql
+security definer
+as $$
+declare
+    v_target uuid;
+    v_row public.messages;
+begin
+    if trim(coalesce(p_body, '')) = '' then
+        raise exception 'Message cannot be empty';
+    end if;
+
+    if p_to_giftee then
+        select receiver_id into v_target
+        from public.assignments
+        where group_id = p_group_id and giver_id = auth.uid();
+    else
+        select giver_id into v_target
+        from public.assignments
+        where group_id = p_group_id and receiver_id = auth.uid();
+    end if;
+
+    if v_target is null then
+        raise exception 'No assignment found for this group';
+    end if;
+
+    insert into public.messages (channel_type, group_id, sender_id, recipient_id, is_from_santa, body)
+    values ('anon', p_group_id, auth.uid(), v_target, p_to_giftee, trim(p_body))
+    returning * into v_row;
+
+    if not p_to_giftee then
+        -- Mask nothing for giftee sending to santa; santa already knows giftee
+    end if;
+
+    return v_row;
+end;
+$$;
+
+create or replace function public.get_anon_messages(p_group_id uuid, p_with_giftee boolean)
+returns table (
+    id uuid,
+    channel_type text,
+    group_id uuid,
+    sender_id uuid,
+    recipient_id uuid,
+    is_from_santa boolean,
+    body text,
+    created_at timestamptz
+)
+language plpgsql
+security definer
+as $$
+declare
+    v_other uuid;
+begin
+    if p_with_giftee then
+        select receiver_id into v_other
+        from public.assignments
+        where assignments.group_id = p_group_id and giver_id = auth.uid();
+    else
+        select giver_id into v_other
+        from public.assignments
+        where assignments.group_id = p_group_id and receiver_id = auth.uid();
+    end if;
+
+    if v_other is null then
+        return;
+    end if;
+
+    return query
+    select
+        m.id,
+        m.channel_type,
+        m.group_id,
+        case when m.is_from_santa and m.sender_id <> auth.uid() then '00000000-0000-0000-0000-000000000000'::uuid else m.sender_id end as sender_id,
+        case when not m.is_from_santa and m.recipient_id <> auth.uid() then '00000000-0000-0000-0000-000000000000'::uuid else m.recipient_id end as recipient_id,
+        m.is_from_santa,
+        m.body,
+        m.created_at
+    from public.messages m
+    where m.channel_type = 'anon'
+      and m.group_id = p_group_id
+      and ((m.sender_id = auth.uid() and m.recipient_id = v_other)
+        or (m.sender_id = v_other and m.recipient_id = auth.uid()))
+    order by m.created_at asc;
+end;
+$$;
+
 -- 10. EXPLICIT SCHEMA & TABLE GRANTS (fixes "permission denied for table profiles")
 grant usage on schema public to anon, authenticated, service_role;
 grant all on all tables in schema public to authenticated, service_role;

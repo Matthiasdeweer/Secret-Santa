@@ -49,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.secretsanta.app.data.model.Assignment
 import com.secretsanta.app.data.model.ChatMessage
 import com.secretsanta.app.data.model.CustomSticker
 import com.secretsanta.app.data.model.SantaGroup
@@ -68,7 +69,7 @@ import com.secretsanta.app.ui.theme.TextSecondary
 sealed class ChatChannel {
     data object None : ChatChannel()
     data class Group(val group: SantaGroup) : ChatChannel()
-    data class AnonSanta(val recipientId: String, val recipientName: String, val isFromSanta: Boolean) : ChatChannel()
+    data class AnonThread(val group: SantaGroup, val toGiftee: Boolean, val label: String) : ChatChannel()
 }
 
 private val CHAT_STICKERS = listOf(
@@ -83,10 +84,10 @@ fun ChatScreen(
     currentUserId: String,
     groups: List<SantaGroup>,
     profilesById: Map<String, UserProfile>,
+    assignmentsByGroup: Map<String, Assignment> = emptyMap(),
     activeChannel: ChatChannel,
     messages: List<ChatMessage>,
     customStickers: List<CustomSticker> = emptyList(),
-    anonSantaSenderId: String? = null,
     typingUserName: String? = null,
     errorMessage: String? = null,
     onSelectChannel: (ChatChannel) -> Unit,
@@ -132,26 +133,29 @@ fun ChatScreen(
                             onClick = { onSelectChannel(ChatChannel.Group(group)) }
                         )
                     }
-                    if (anonSantaSenderId != null) {
+                    groups.filter { it.isDrawn }.forEach { group ->
+                        val gifteeName = assignmentsByGroup[group.id]?.receiverId
+                            ?.let { profilesById[it]?.firstName }
+                            ?.takeIf { it.isNotBlank() } ?: "Giftee"
+                        val toGifteeLabel = "🎁 → $gifteeName (${group.name})"
                         SelectablePillChip(
-                            label = strings.yourSecretSanta,
-                            selected = (activeChannel as? ChatChannel.AnonSanta)?.isFromSanta == false,
+                            label = toGifteeLabel,
+                            selected = (activeChannel as? ChatChannel.AnonThread)?.let {
+                                it.group.id == group.id && it.toGiftee
+                            } == true,
                             onClick = {
-                                onSelectChannel(
-                                    ChatChannel.AnonSanta(
-                                        recipientId = anonSantaSenderId,
-                                        recipientName = strings.yourSecretSanta,
-                                        isFromSanta = false
-                                    )
-                                )
+                                onSelectChannel(ChatChannel.AnonThread(group, toGiftee = true, label = toGifteeLabel))
                             }
                         )
-                    }
-                    if (activeChannel is ChatChannel.AnonSanta && activeChannel.isFromSanta) {
+                        val fromSantaLabel = "🎅 ${strings.yourSecretSanta} (${group.name})"
                         SelectablePillChip(
-                            label = "Anon → ${activeChannel.recipientName}",
-                            selected = true,
-                            onClick = {}
+                            label = fromSantaLabel,
+                            selected = (activeChannel as? ChatChannel.AnonThread)?.let {
+                                it.group.id == group.id && !it.toGiftee
+                            } == true,
+                            onClick = {
+                                onSelectChannel(ChatChannel.AnonThread(group, toGiftee = false, label = fromSantaLabel))
+                            }
                         )
                     }
                 }

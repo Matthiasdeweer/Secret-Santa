@@ -210,10 +210,10 @@ private fun SecretSantaRoot(vm: MainViewModel = viewModel()) {
                             currentUserId = state.currentUserId,
                             groups = state.groups,
                             profilesById = state.profilesById,
+                            assignmentsByGroup = state.assignmentsByGroup,
                             activeChannel = state.activeChatChannel,
                             messages = state.messages,
                             customStickers = state.customStickers,
-                            anonSantaSenderId = state.anonSantaSenderId,
                             typingUserName = state.typingUserName,
                             errorMessage = state.errorMessage,
                             onSelectChannel = vm::selectChatChannel,
@@ -233,15 +233,18 @@ private fun SecretSantaRoot(vm: MainViewModel = viewModel()) {
                                 receiverProfile = receiver,
                                 onSelectGroup = vm::selectMatchGroup,
                                 onUpdateGiftStatus = vm::updateGiftStatus,
-                                onOpenAnonChat = { receiverId, receiverName ->
-                                    vm.selectChatChannel(
-                                        ChatChannel.AnonSanta(
-                                            recipientId = receiverId,
-                                            recipientName = receiverName,
-                                            isFromSanta = true
+                                onOpenAnonChat = { _, receiverName ->
+                                    val grp = state.selectedGroup ?: drawnGroups.firstOrNull()
+                                    if (grp != null) {
+                                        vm.selectChatChannel(
+                                            ChatChannel.AnonThread(
+                                                group = grp,
+                                                toGiftee = true,
+                                                label = "🎁 → $receiverName (${grp.name})"
+                                            )
                                         )
-                                    )
-                                    selectedTab = 1
+                                        selectedTab = 1
+                                    }
                                 }
                             )
                         }

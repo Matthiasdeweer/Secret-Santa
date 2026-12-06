@@ -40,10 +40,10 @@ data class AppUiState(
     val groupMembers: List<UserProfile> = emptyList(),
     val groupExclusions: List<Exclusion> = emptyList(),
     val currentAssignment: Assignment? = null,
+    val assignmentsByGroup: Map<String, Assignment> = emptyMap(),
     val activeChatChannel: ChatChannel = ChatChannel.None,
     val messages: List<ChatMessage> = emptyList(),
     val customStickers: List<CustomSticker> = emptyList(),
-    val anonSantaSenderId: String? = null,
     val typingUserName: String? = null
 )
 
@@ -175,12 +175,10 @@ class MainViewModel(
                 val profile = repo.getProfile(uid) ?: UserProfile(id = uid)
                 val allProfiles = repo.getAllProfiles().associateBy { it.id }
                 val groups = repo.getMyGroups()
+                val assignments = repo.getMyAssignments().associateBy { it.groupId }
                 val firstDrawn = groups.firstOrNull { it.isDrawn }
-                val assignment = firstDrawn?.let { repo.getMyAssignment(it.id) }
+                val assignment = firstDrawn?.let { assignments[it.id] ?: repo.getMyAssignment(it.id) }
                 val defaultChat = groups.firstOrNull()?.let { ChatChannel.Group(it) } ?: ChatChannel.None
-                val incomingSantaId = repo.getMessages("anon")
-                    .firstOrNull { it.recipientId == uid && it.isFromSanta }
-                    ?.senderId
 
                 _uiState.update {
                     it.copy(
@@ -194,8 +192,8 @@ class MainViewModel(
                         groups = groups,
                         selectedGroup = firstDrawn,
                         currentAssignment = assignment,
-                        activeChatChannel = defaultChat,
-                        anonSantaSenderId = incomingSantaId
+                        assignmentsByGroup = assignments,
+                        activeChatChannel = defaultChat
                     )
                 }
                 if (defaultChat !is ChatChannel.None) {
@@ -406,15 +404,17 @@ class MainViewModel(
                 repo.performDraw(groupId)
                 val allProfiles = repo.getAllProfiles().associateBy { it.id }
                 val groups = repo.getMyGroups()
+                val assignments = repo.getMyAssignments().associateBy { it.groupId }
                 val updatedGroup = groups.find { it.id == groupId }
-                val assignment = repo.getMyAssignment(groupId)
+                val assignment = assignments[groupId] ?: repo.getMyAssignment(groupId)
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         profilesById = allProfiles,
                         groups = groups,
                         selectedGroup = updatedGroup,
-                        currentAssignment = assignment
+                        currentAssignment = assignment,
+                        assignmentsByGroup = assignments
                     )
                 }
             }.onFailure { e ->
@@ -484,10 +484,7 @@ class MainViewModel(
                 val list = when (channel) {
                     is ChatChannel.None -> emptyList()
                     is ChatChannel.Group -> repo.getMessages("group", channel.group.id)
-                    is ChatChannel.AnonSanta -> repo.getMessages("anon").filter {
-                        (it.senderId == _uiState.value.currentUserId && it.recipientId == channel.recipientId) ||
-                            (it.senderId == channel.recipientId && it.recipientId == _uiState.value.currentUserId)
-                    }
+                    is ChatChannel.AnonThread -> repo.getAnonMessages(channel.group.id, channel.toGiftee)
                 }
                 val stickers = when (channel) {
                     is ChatChannel.Group -> repo.getCustomStickers(channel.group.id)
@@ -521,12 +518,7 @@ class MainViewModel(
                 val inserted = when (channel) {
                     is ChatChannel.None -> null
                     is ChatChannel.Group -> repo.sendMessage("group", body, groupId = channel.group.id)
-                    is ChatChannel.AnonSanta -> repo.sendMessage(
-                        channelType = "anon",
-                        body = body,
-                        recipientId = channel.recipientId,
-                        isFromSanta = channel.isFromSanta
-                    )
+                    is ChatChannel.AnonThread -> repo.sendAnonMessage(channel.group.id, channel.toGiftee, body)
                 }
                 if (inserted != null) {
                     _uiState.update {
@@ -547,7 +539,7 @@ class MainViewModel(
     private fun currentChannelKey(ch: ChatChannel): String = when (ch) {
         is ChatChannel.None -> ""
         is ChatChannel.Group -> "group:${ch.group.id}"
-        is ChatChannel.AnonSanta -> "anon"
+        is ChatChannel.AnonThread -> "anon:${ch.group.id}"
     }
 
     fun notifyTyping() {
@@ -557,7 +549,7 @@ class MainViewModel(
         val key = currentChannelKey(st.activeChatChannel)
         if (key.isBlank() || st.currentUserId.isBlank()) return
         lastTypingSentMs = now
-        val name = if (st.activeChatChannel is ChatChannel.AnonSanta && st.activeChatChannel.isFromSanta) {
+        val name = if (st.activeChatChannel is ChatChannel.AnonThread && st.activeChatChannel.toGiftee) {
             "Secret Santa"
         } else {
             st.currentProfile.firstName.ifBlank { st.currentProfile.fullName }
@@ -576,9 +568,6 @@ class MainViewModel(
             runCatching {
                 repo.observeNewMessages("public-messages").collect { msg ->
                     val st = _uiState.value
-                    if (msg.channelType == "anon" && msg.recipientId == st.currentUserId && msg.isFromSanta) {
-                        _uiState.update { it.copy(anonSantaSenderId = msg.senderId) }
-                    }
                     if (msg.senderId != st.currentUserId) {
                         val title = if (msg.channelType == "anon" && msg.isFromSanta) {
                             "Your Secret Santa"
@@ -590,16 +579,21 @@ class MainViewModel(
                     val matchesActive = when (val ch = st.activeChatChannel) {
                         is ChatChannel.None -> false
                         is ChatChannel.Group -> msg.channelType == "group" && msg.groupId == ch.group.id
-                        is ChatChannel.AnonSanta -> msg.channelType == "anon" &&
-                            ((msg.senderId == st.currentUserId && msg.recipientId == ch.recipientId) ||
-                                (msg.senderId == ch.recipientId && msg.recipientId == st.currentUserId))
+                        is ChatChannel.AnonThread -> msg.channelType == "anon" && msg.groupId == ch.group.id &&
+                            ((ch.toGiftee && ((msg.isFromSanta && msg.senderId == st.currentUserId) || (!msg.isFromSanta && msg.recipientId == st.currentUserId))) ||
+                                (!ch.toGiftee && ((!msg.isFromSanta && msg.senderId == st.currentUserId) || (msg.isFromSanta && msg.recipientId == st.currentUserId))))
                     }
                     if (matchesActive) {
+                        val masked = if (msg.channelType == "anon" && msg.isFromSanta && msg.senderId != st.currentUserId) {
+                            msg.copy(senderId = "00000000-0000-0000-0000-000000000000")
+                        } else {
+                            msg
+                        }
                         _uiState.update {
-                            val updated = if (msg.id.isNotBlank() && it.messages.any { m -> m.id == msg.id }) {
+                            val updated = if (masked.id.isNotBlank() && it.messages.any { m -> m.id == masked.id }) {
                                 it.messages
                             } else {
-                                it.messages + msg
+                                it.messages + masked
                             }
                             it.copy(messages = updated, typingUserName = null)
                         }
@@ -614,7 +608,7 @@ class MainViewModel(
                     val st = _uiState.value
                     val matchesChannel = when (val ch = st.activeChatChannel) {
                         is ChatChannel.Group -> ev.channelKey == "group:${ch.group.id}"
-                        is ChatChannel.AnonSanta -> ev.channelKey == "anon" && ev.senderId == ch.recipientId
+                        is ChatChannel.AnonThread -> ev.channelKey == "anon:${ch.group.id}"
                         is ChatChannel.None -> false
                     }
                     if (ev.senderId != st.currentUserId && matchesChannel) {
