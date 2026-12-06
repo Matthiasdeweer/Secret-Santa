@@ -23,11 +23,22 @@ import io.github.jan.supabase.realtime.postgresChangeFlow
 import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.util.UUID
+
+@Serializable
+private data class NewChatMessage(
+    @SerialName("channel_type") val channelType: String,
+    @SerialName("group_id") val groupId: String? = null,
+    @SerialName("sender_id") val senderId: String,
+    @SerialName("recipient_id") val recipientId: String? = null,
+    @SerialName("is_from_santa") val isFromSanta: Boolean,
+    val body: String
+)
 
 @Serializable
 data class TypingEvent(
@@ -253,7 +264,7 @@ class SecretSantaRepository {
         val trimmed = body.trim()
         if (trimmed.isEmpty()) return null
         return client.from("messages").insert(
-            ChatMessage(
+            NewChatMessage(
                 channelType = channelType,
                 groupId = groupId,
                 senderId = uid,
