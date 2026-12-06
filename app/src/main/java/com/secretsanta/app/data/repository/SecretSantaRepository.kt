@@ -282,7 +282,7 @@ class SecretSantaRepository {
                 put("p_to_giftee", toGiftee)
                 put("p_body", trimmed)
             }
-        ).decodeSingle<ChatMessage>()
+        ).decodeAs<ChatMessage>()
     }
 
     suspend fun sendMessage(
